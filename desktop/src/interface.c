@@ -126,7 +126,21 @@ static const char *CSS_DASHBOARD =
     ".edt-mod-title { font-size: 12px; font-weight: 700; color: #0F172A; }"
     ".edt-meta { font-size: 11px; color: #475569; }"
     ".edt-fil-section { background: #FFFFFF; border: 1px solid #CBD5E1; border-top: 4px solid #0284C7;"
-    "                   border-radius: 12px; padding: 12px 14px; }";
+    "                   border-radius: 12px; padding: 12px 14px; }"
+    ".login-bg { background: linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #0369A1 100%); }"
+    ".login-card { background: #FFFFFF; border-radius: 18px; padding: 32px 34px;"
+    "              border-top: 5px solid #38BDF8;"
+    "              box-shadow: 0 20px 45px rgba(2, 6, 23, 0.45); }"
+    ".login-title { font-size: 22px; font-weight: 700; color: #0F172A; }"
+    ".role-pill { background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1;"
+    "             border-radius: 9px; padding: 8px 14px; font-weight: 600; transition: all 150ms; }"
+    ".role-pill.active { background: #0F172A; color: #38BDF8; border-color: #0F172A; }"
+    ".sidebar-user { background: #1E293B; border-radius: 10px; padding: 10px 12px; }"
+    ".sidebar-user-name { color: #FFFFFF; font-size: 12.5px; font-weight: 700; }"
+    ".sidebar-user-role { color: #38BDF8; font-size: 11px; font-weight: 600; }"
+    ".btn-logout { background: #334155; color: #F8FAFC; border: none; border-radius: 8px;"
+    "              padding: 8px 12px; font-size: 12.5px; font-weight: 600; }"
+    ".btn-logout:hover { background: #DC2626; color: #FFFFFF; }";
 
 /* ------------------------------------------------------------------ */
 /*  Utilitaires UI génériques                                         */
@@ -2774,6 +2788,254 @@ static GtkWidget *creer_page_generation(AppUI *ui) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Authentification, Profil Admin & Déconnexion                      */
+/* ------------------------------------------------------------------ */
+
+static void actualiser_etat_role_login(AppUI *ui) {
+    if (ui->login_role_sel == ROLE_ADMIN) {
+        gtk_widget_add_css_class(ui->login_role_admin, "active");
+        gtk_widget_remove_css_class(ui->login_role_etudiant, "active");
+        gtk_label_set_text(GTK_LABEL(ui->login_info_role),
+            "Portail Administrateur — acces complet (defaut : admin / admin123)");
+    } else {
+        gtk_widget_remove_css_class(ui->login_role_admin, "active");
+        gtk_widget_add_css_class(ui->login_role_etudiant, "active");
+        gtk_label_set_text(GTK_LABEL(ui->login_info_role),
+            "Espace Etudiant : bientot disponible (utilisez Administrateur pour l'instant).");
+    }
+    afficher_msg(ui->login_msg, NULL, 0);
+}
+
+static void on_login_role_admin(GtkButton *b, gpointer data) {
+    (void)b;
+    AppUI *ui = (AppUI *)data;
+    ui->login_role_sel = ROLE_ADMIN;
+    actualiser_etat_role_login(ui);
+}
+
+static void on_login_role_etudiant(GtkButton *b, gpointer data) {
+    (void)b;
+    AppUI *ui = (AppUI *)data;
+    ui->login_role_sel = ROLE_ETUDIANT;
+    actualiser_etat_role_login(ui);
+}
+
+static void tenter_connexion(AppUI *ui) {
+    if (ui->login_role_sel == ROLE_ETUDIANT) {
+        afficher_msg(ui->login_msg,
+                     "L'espace Etudiant n'est pas encore active. Selectionnez Administrateur.", 1);
+        return;
+    }
+
+    const char *user = gtk_editable_get_text(GTK_EDITABLE(ui->login_user));
+    const char *pass = gtk_editable_get_text(GTK_EDITABLE(ui->login_pass));
+    Utilisateur u;
+    char err[256];
+
+    if (!auth_connecter(ui->db, user, pass, &u, err, sizeof(err))) {
+        afficher_msg(ui->login_msg, err, 1);
+        return;
+    }
+    if (u.role != ROLE_ADMIN) {
+        afficher_msg(ui->login_msg, "Acces refuse : ce compte n'est pas Administrateur.", 1);
+        return;
+    }
+
+    ui->utilisateur_courant = u;
+    gtk_editable_set_text(GTK_EDITABLE(ui->login_pass), "");
+    afficher_msg(ui->login_msg, NULL, 0);
+
+    if (ui->admin_user_lbl != NULL)
+        gtk_label_set_text(GTK_LABEL(ui->admin_user_lbl), u.nom_affiche);
+
+    interface_rafraichir_tout(ui);
+    interface_aller_page(ui, PAGE_DASHBOARD);
+    gtk_stack_set_visible_child_name(GTK_STACK(ui->pile_racine), "admin_app");
+}
+
+static void on_login_btn_clicked(GtkButton *b, gpointer data) {
+    (void)b;
+    tenter_connexion((AppUI *)data);
+}
+
+static void on_login_entry_activate(GtkWidget *w, gpointer data) {
+    (void)w;
+    tenter_connexion((AppUI *)data);
+}
+
+static void on_logout_clicked(GtkButton *b, gpointer data) {
+    (void)b;
+    AppUI *ui = (AppUI *)data;
+    memset(&ui->utilisateur_courant, 0, sizeof(ui->utilisateur_courant));
+    gtk_editable_set_text(GTK_EDITABLE(ui->login_pass), "");
+    afficher_msg(ui->login_msg, NULL, 0);
+    gtk_stack_set_visible_child_name(GTK_STACK(ui->pile_racine), "login");
+}
+
+typedef struct PwdDlgCtx {
+    AppUI     *ui;
+    GtkWidget *win;
+    GtkWidget *ancien;
+    GtkWidget *nouveau;
+    GtkWidget *confirm;
+    GtkWidget *msg;
+} PwdDlgCtx;
+
+static void on_pwd_win_destroy(GtkWidget *w, gpointer data) {
+    (void)w;
+    g_free(data);
+}
+
+static void on_pwd_valider(GtkButton *b, gpointer data) {
+    (void)b;
+    PwdDlgCtx *ctx = (PwdDlgCtx *)data;
+    const char *a = gtk_editable_get_text(GTK_EDITABLE(ctx->ancien));
+    const char *n = gtk_editable_get_text(GTK_EDITABLE(ctx->nouveau));
+    const char *c = gtk_editable_get_text(GTK_EDITABLE(ctx->confirm));
+
+    if (strcmp(n, c) != 0) {
+        afficher_msg(ctx->msg, "La confirmation ne correspond pas au nouveau mot de passe.", 1);
+        return;
+    }
+
+    char err[256];
+    if (auth_changer_mot_de_passe(ctx->ui->db, ctx->ui->utilisateur_courant.id,
+                                  a, n, err, sizeof(err))) {
+        afficher_msg(ctx->ui->lbl_import_info, "Mot de passe administrateur mis a jour.", 0);
+        gtk_window_close(GTK_WINDOW(ctx->win));
+    } else {
+        afficher_msg(ctx->msg, err, 1);
+    }
+}
+
+static void on_changer_mdp_clicked(GtkButton *b, gpointer data) {
+    (void)b;
+    AppUI *ui = (AppUI *)data;
+
+    GtkWidget *win = gtk_window_new();
+    gtk_window_set_title(GTK_WINDOW(win), "Securite — Changer le mot de passe");
+    gtk_window_set_transient_for(GTK_WINDOW(win), GTK_WINDOW(ui->fenetre));
+    gtk_window_set_modal(GTK_WINDOW(win), TRUE);
+    gtk_window_set_default_size(GTK_WINDOW(win), 380, 290);
+
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_widget_set_margin_top(box, 18);
+    gtk_widget_set_margin_bottom(box, 18);
+    gtk_widget_set_margin_start(box, 20);
+    gtk_widget_set_margin_end(box, 20);
+    gtk_window_set_child(GTK_WINDOW(win), box);
+
+    PwdDlgCtx *ctx = g_new0(PwdDlgCtx, 1);
+    ctx->ui  = ui;
+    ctx->win = win;
+
+    GtkWidget *la = gtk_label_new("Ancien mot de passe");
+    gtk_widget_add_css_class(la, "field-label"); gtk_widget_set_halign(la, GTK_ALIGN_START);
+    ctx->ancien = gtk_password_entry_new();
+    gtk_password_entry_set_show_peek_icon(GTK_PASSWORD_ENTRY(ctx->ancien), TRUE);
+
+    GtkWidget *ln = gtk_label_new("Nouveau mot de passe (min. 4 car.)");
+    gtk_widget_add_css_class(ln, "field-label"); gtk_widget_set_halign(ln, GTK_ALIGN_START);
+    ctx->nouveau = gtk_password_entry_new();
+    gtk_password_entry_set_show_peek_icon(GTK_PASSWORD_ENTRY(ctx->nouveau), TRUE);
+
+    GtkWidget *lc = gtk_label_new("Confirmer le nouveau mot de passe");
+    gtk_widget_add_css_class(lc, "field-label"); gtk_widget_set_halign(lc, GTK_ALIGN_START);
+    ctx->confirm = gtk_password_entry_new();
+    gtk_password_entry_set_show_peek_icon(GTK_PASSWORD_ENTRY(ctx->confirm), TRUE);
+
+    ctx->msg = gtk_label_new("");
+    gtk_label_set_wrap(GTK_LABEL(ctx->msg), TRUE);
+    gtk_widget_set_visible(ctx->msg, FALSE);
+
+    GtkWidget *btn = gtk_button_new_with_label("Enregistrer le mot de passe");
+    gtk_widget_add_css_class(btn, "btn-primary");
+    g_signal_connect(btn, "clicked", G_CALLBACK(on_pwd_valider), ctx);
+    g_signal_connect(win, "destroy", G_CALLBACK(on_pwd_win_destroy), ctx);
+
+    gtk_box_append(GTK_BOX(box), la); gtk_box_append(GTK_BOX(box), ctx->ancien);
+    gtk_box_append(GTK_BOX(box), ln); gtk_box_append(GTK_BOX(box), ctx->nouveau);
+    gtk_box_append(GTK_BOX(box), lc); gtk_box_append(GTK_BOX(box), ctx->confirm);
+    gtk_box_append(GTK_BOX(box), ctx->msg);
+    gtk_box_append(GTK_BOX(box), btn);
+    gtk_window_present(GTK_WINDOW(win));
+}
+
+static GtkWidget *creer_vue_login(AppUI *ui) {
+    GtkWidget *fond = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(fond, "login-bg");
+    gtk_widget_set_hexpand(fond, TRUE);
+    gtk_widget_set_vexpand(fond, TRUE);
+
+    GtkWidget *carte = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+    gtk_widget_add_css_class(carte, "login-card");
+    gtk_widget_set_size_request(carte, 430, -1);
+    gtk_widget_set_halign(carte, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(carte, GTK_ALIGN_CENTER);
+    gtk_widget_set_vexpand(carte, TRUE);
+
+    GtkWidget *sub = gtk_label_new("ENSAH • PLANIFEXAMENS PRO");
+    gtk_widget_add_css_class(sub, "brand-sub");
+    gtk_widget_set_halign(sub, GTK_ALIGN_START);
+
+    GtkWidget *tit = gtk_label_new("Connexion a l'application");
+    gtk_widget_add_css_class(tit, "login-title");
+    gtk_widget_set_halign(tit, GTK_ALIGN_START);
+
+    /* Sélecteur de profil : Admin / Etudiant */
+    GtkWidget *roles_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    ui->login_role_admin    = gtk_button_new_with_label("Administrateur");
+    ui->login_role_etudiant = gtk_button_new_with_label("Etudiant");
+    gtk_widget_add_css_class(ui->login_role_admin,    "role-pill");
+    gtk_widget_add_css_class(ui->login_role_etudiant, "role-pill");
+    gtk_widget_set_hexpand(ui->login_role_admin,    TRUE);
+    gtk_widget_set_hexpand(ui->login_role_etudiant, TRUE);
+    g_signal_connect(ui->login_role_admin,    "clicked", G_CALLBACK(on_login_role_admin),    ui);
+    g_signal_connect(ui->login_role_etudiant, "clicked", G_CALLBACK(on_login_role_etudiant), ui);
+    gtk_box_append(GTK_BOX(roles_row), ui->login_role_admin);
+    gtk_box_append(GTK_BOX(roles_row), ui->login_role_etudiant);
+
+    ui->login_info_role = gtk_label_new("");
+    gtk_widget_add_css_class(ui->login_info_role, "muted");
+    gtk_label_set_wrap(GTK_LABEL(ui->login_info_role), TRUE);
+    gtk_widget_set_halign(ui->login_info_role, GTK_ALIGN_START);
+
+    gtk_box_append(GTK_BOX(carte), sub);
+    gtk_box_append(GTK_BOX(carte), tit);
+    gtk_box_append(GTK_BOX(carte), roles_row);
+    gtk_box_append(GTK_BOX(carte), ui->login_info_role);
+
+    gtk_box_append(GTK_BOX(carte), creer_champ("Identifiant", &ui->login_user, "ex: admin"));
+    gtk_editable_set_text(GTK_EDITABLE(ui->login_user), "admin");
+
+    GtkWidget *lp = gtk_label_new("Mot de passe");
+    gtk_widget_add_css_class(lp, "field-label");
+    gtk_widget_set_halign(lp, GTK_ALIGN_START);
+    ui->login_pass = gtk_password_entry_new();
+    gtk_password_entry_set_show_peek_icon(GTK_PASSWORD_ENTRY(ui->login_pass), TRUE);
+    g_signal_connect(ui->login_pass, "activate", G_CALLBACK(on_login_entry_activate), ui);
+    gtk_box_append(GTK_BOX(carte), lp);
+    gtk_box_append(GTK_BOX(carte), ui->login_pass);
+
+    ui->login_msg = gtk_label_new("");
+    gtk_label_set_wrap(GTK_LABEL(ui->login_msg), TRUE);
+    gtk_widget_set_visible(ui->login_msg, FALSE);
+    gtk_box_append(GTK_BOX(carte), ui->login_msg);
+
+    GtkWidget *b_login = gtk_button_new_with_label("Se connecter");
+    gtk_widget_add_css_class(b_login, "btn-primary");
+    gtk_widget_set_margin_top(b_login, 4);
+    g_signal_connect(b_login, "clicked", G_CALLBACK(on_login_btn_clicked), ui);
+    gtk_box_append(GTK_BOX(carte), b_login);
+
+    ui->login_role_sel = ROLE_ADMIN;
+    actualiser_etat_role_login(ui);
+
+    gtk_box_append(GTK_BOX(fond), carte);
+    return fond;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Navigation latérale & Activation fenêtre principale               */
 /* ------------------------------------------------------------------ */
 
@@ -2832,26 +3094,39 @@ static GtkWidget *creer_sidebar(AppUI *ui) {
         ui->boutons_nav[i] = btn;
         gtk_box_append(GTK_BOX(sidebar), btn);
     }
+
+    /* Espaceur pour pousser le bloc session Admin tout en bas */
+    GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_vexpand(spacer, TRUE);
+    gtk_box_append(GTK_BOX(sidebar), spacer);
+
+    GtkWidget *u_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+    gtk_widget_add_css_class(u_box, "sidebar-user");
+    GtkWidget *u_role = gtk_label_new("SESSION ADMIN");
+    gtk_widget_add_css_class(u_role, "sidebar-user-role");
+    gtk_widget_set_halign(u_role, GTK_ALIGN_START);
+    ui->admin_user_lbl = gtk_label_new("Administrateur ENSAH");
+    gtk_widget_add_css_class(ui->admin_user_lbl, "sidebar-user-name");
+    gtk_widget_set_halign(ui->admin_user_lbl, GTK_ALIGN_START);
+    gtk_box_append(GTK_BOX(u_box), u_role);
+    gtk_box_append(GTK_BOX(u_box), ui->admin_user_lbl);
+    gtk_box_append(GTK_BOX(sidebar), u_box);
+
+    GtkWidget *b_pwd = gtk_button_new_with_label("Changer mot de passe");
+    gtk_widget_add_css_class(b_pwd, "btn-logout");
+    g_signal_connect(b_pwd, "clicked", G_CALLBACK(on_changer_mdp_clicked), ui);
+    gtk_box_append(GTK_BOX(sidebar), b_pwd);
+
+    GtkWidget *b_out = gtk_button_new_with_label("Se deconnecter");
+    gtk_widget_add_css_class(b_out, "btn-logout");
+    g_signal_connect(b_out, "clicked", G_CALLBACK(on_logout_clicked), ui);
+    gtk_box_append(GTK_BOX(sidebar), b_out);
+
     return sidebar;
 }
 
-void interface_activer(GtkApplication *app, gpointer user_data) {
-    AppUI *ui = (AppUI *)user_data;
-
-    GtkCssProvider *provider = gtk_css_provider_new();
-    gtk_css_provider_load_from_string(provider, CSS_DASHBOARD);
-    gtk_style_context_add_provider_for_display(
-        gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
-        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(provider);
-
-    ui->fenetre = gtk_application_window_new(app);
-    gtk_window_set_title(GTK_WINDOW(ui->fenetre),
-                         "PlanifExamens Pro — Application Desktop C");
-    gtk_window_set_default_size(GTK_WINDOW(ui->fenetre), 1260, 780);
-
+static GtkWidget *creer_vue_admin(AppUI *ui) {
     GtkWidget *racine = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_window_set_child(GTK_WINDOW(ui->fenetre), racine);
     gtk_box_append(GTK_BOX(racine), creer_sidebar(ui));
 
     GtkWidget *droite = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -2871,7 +3146,7 @@ void interface_activer(GtkApplication *app, gpointer user_data) {
     gtk_box_append(GTK_BOX(titres), ui->titre_page);
     gtk_box_append(GTK_BOX(titres), ui->sous_titre_page);
 
-    ui->badge_db = gtk_label_new("SQLite connecte : data/examens.db");
+    ui->badge_db = gtk_label_new("Admin • SQLite : data/examens.db");
     gtk_widget_add_css_class(ui->badge_db, "badge-status");
     gtk_widget_set_valign(ui->badge_db, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(topbar), titres);
@@ -2894,7 +3169,34 @@ void interface_activer(GtkApplication *app, gpointer user_data) {
     gtk_stack_add_named(GTK_STACK(ui->pile_pages), creer_page_generation(ui),    PAGES[PAGE_GENERATION].cle);
     gtk_box_append(GTK_BOX(droite), ui->pile_pages);
 
-    interface_rafraichir_tout(ui);
+    return racine;
+}
+
+void interface_activer(GtkApplication *app, gpointer user_data) {
+    AppUI *ui = (AppUI *)user_data;
+
+    GtkCssProvider *provider = gtk_css_provider_new();
+    gtk_css_provider_load_from_string(provider, CSS_DASHBOARD);
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(provider);
+
+    ui->fenetre = gtk_application_window_new(app);
+    gtk_window_set_title(GTK_WINDOW(ui->fenetre),
+                         "PlanifExamens Pro — Authentification & Administration");
+    gtk_window_set_default_size(GTK_WINDOW(ui->fenetre), 1260, 780);
+
+    ui->pile_racine = gtk_stack_new();
+    gtk_stack_set_transition_type(GTK_STACK(ui->pile_racine),
+                                  GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+    gtk_stack_set_transition_duration(GTK_STACK(ui->pile_racine), 200);
+    gtk_window_set_child(GTK_WINDOW(ui->fenetre), ui->pile_racine);
+
+    gtk_stack_add_named(GTK_STACK(ui->pile_racine), creer_vue_login(ui), "login");
+    gtk_stack_add_named(GTK_STACK(ui->pile_racine), creer_vue_admin(ui), "admin_app");
+
     interface_aller_page(ui, PAGE_DASHBOARD);
+    gtk_stack_set_visible_child_name(GTK_STACK(ui->pile_racine), "login");
     gtk_window_present(GTK_WINDOW(ui->fenetre));
 }

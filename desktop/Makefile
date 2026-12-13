@@ -22,7 +22,7 @@ $(TARGET): $(SRCS)
 
 test: $(BLDDIR)
 	$(CC) -Wall -Wextra -std=c99 -Iinclude $(shell $(PKG_CFG) --cflags cairo sqlite3) \
-	    tests/test_metier.c src/database.c src/filiere.c src/etudiant.c src/module.c src/salle.c src/surveillant.c src/examen.c \
+	    tests/test_metier.c src/database.c src/filiere.c src/auth.c src/etudiant.c src/module.c src/salle.c src/surveillant.c src/examen.c \
 	    -o $(BLDDIR)/test_metier.exe $(shell $(PKG_CFG) --libs cairo sqlite3)
 	./$(BLDDIR)/test_metier.exe
 

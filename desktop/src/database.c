@@ -14,6 +14,7 @@
 #include "database.h"
 #include "etudiant.h"
 #include "filiere.h"
+#include "auth.h"
 #include "module.h"
 #include "salle.h"
 #include "surveillant.h"
@@ -114,6 +115,8 @@ sqlite3 *db_ouvrir(const char *chemin_db) {
 
     /* Initialiser les 7 filieres ENSAH et leurs listes dediees */
     filiere_initialiser_ensah(db);
+    /* Initialiser la table utilisateurs et le compte admin par defaut */
+    auth_initialiser(db);
     return db;
 }
 

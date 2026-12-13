@@ -10,6 +10,7 @@
 #include "structures.h"
 #include "database.h"
 #include "filiere.h"
+#include "auth.h"
 #include "etudiant.h"
 #include "module.h"
 #include "salle.h"
@@ -179,6 +180,17 @@ int main(void) {
     FILE *fp = fopen("build/test_planning.pdf", "rb");
     assert(fc != NULL && fp != NULL);
     fclose(fc); fclose(fp);
+
+    /* 7. Tests d'authentification (admin par defaut + changement mot de passe) */
+    printf("[4] Tests d'authentification Admin...\n");
+    Utilisateur u;
+    assert(auth_connecter(db, "admin", "mauvais", &u, err, sizeof(err)) == 0);
+    assert(auth_connecter(db, "admin", "admin123", &u, err, sizeof(err)) == 1);
+    assert(u.role == ROLE_ADMIN);
+    assert(auth_changer_mot_de_passe(db, u.id, "faux", "nouveau1", err, sizeof(err)) == 0);
+    assert(auth_changer_mot_de_passe(db, u.id, "admin123", "ensah2027", err, sizeof(err)) == 1);
+    assert(auth_connecter(db, "admin", "admin123", &u, err, sizeof(err)) == 0);
+    assert(auth_connecter(db, "admin", "ensah2027", &u, err, sizeof(err)) == 1);
 
     db_fermer(db);
     remove(db_path);
