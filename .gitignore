@@ -1,0 +1,22 @@
+# .gitignore — Planification des Examens ENSAH
+
+# Répertoire de compilation (généré automatiquement)
+build/
+
+# Éditeurs
+.vscode/
+.idea/
+*.code-workspace
+
+# Fichiers objets et exécutables résiduels
+*.o
+*.exe
+*.out
+
+# Fichiers temporaires Windows
+Thumbs.db
+desktop.ini
+
+# Fichiers temporaires Linux/Mac
+*~
+.DS_Store

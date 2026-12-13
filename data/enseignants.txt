@@ -1,0 +1,6 @@
+1;Idrissi;Karim
+2;Benali;Fatima
+3;Cherkaoui;Mohammed
+4;Alaoui;Nadia
+5;Tazi;Youssef
+6;Rachidi;Leila
