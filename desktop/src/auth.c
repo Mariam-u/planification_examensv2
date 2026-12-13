@@ -126,6 +126,50 @@ static void copier_str(char *dst, const char *src, size_t max) {
     dst[max - 1] = '\0';
 }
 
+void auth_synchroniser_etudiants(sqlite3 *db) {
+    if (db == NULL) return;
+
+    const char *sql_sel =
+        "SELECT e.id, e.cne, e.nom, e.prenom "
+        "FROM etudiants e "
+        "WHERE NOT EXISTS ("
+        "  SELECT 1 FROM utilisateurs u WHERE u.id_etudiant = e.id OR LOWER(u.username) = LOWER(e.cne)"
+        ");";
+    sqlite3_stmt *st = NULL;
+    if (sqlite3_prepare_v2(db, sql_sel, -1, &st, NULL) != SQLITE_OK) return;
+
+    while (sqlite3_step(st) == SQLITE_ROW) {
+        int id_etu         = sqlite3_column_int(st, 0);
+        const char *cne    = (const char *)sqlite3_column_text(st, 1);
+        const char *nom    = (const char *)sqlite3_column_text(st, 2);
+        const char *prenom = (const char *)sqlite3_column_text(st, 3);
+        if (cne == NULL || cne[0] == '\0') continue;
+
+        char nom_aff[80];
+        snprintf(nom_aff, sizeof(nom_aff), "%s %s",
+                 prenom ? prenom : "", nom ? nom : "");
+
+        const char *mdp_init = (strlen(cne) >= 4) ? cne : "etudiant123";
+        char hash[65];
+        hacher_mot_de_passe(mdp_init, hash);
+
+        sqlite3_stmt *ins = NULL;
+        if (sqlite3_prepare_v2(db,
+                "INSERT OR IGNORE INTO utilisateurs "
+                "(username, password_hash, role, nom_affiche, id_etudiant) "
+                "VALUES (?, ?, 'etudiant', ?, ?);",
+                -1, &ins, NULL) == SQLITE_OK) {
+            sqlite3_bind_text(ins, 1, cne,     -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(ins, 2, hash,    -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(ins, 3, nom_aff, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int (ins, 4, id_etu);
+            sqlite3_step(ins);
+            sqlite3_finalize(ins);
+        }
+    }
+    sqlite3_finalize(st);
+}
+
 void auth_initialiser(sqlite3 *db) {
     if (db == NULL) return;
 
@@ -168,6 +212,9 @@ void auth_initialiser(sqlite3 *db) {
             sqlite3_finalize(ins);
         }
     }
+
+    /* Provisionner les comptes étudiants pour tous les étudiants existants */
+    auth_synchroniser_etudiants(db);
 }
 
 int auth_connecter(sqlite3 *db, const char *username, const char *password,
@@ -177,6 +224,9 @@ int auth_connecter(sqlite3 *db, const char *username, const char *password,
         if (err) snprintf(err, err_len, "Veuillez saisir votre identifiant et votre mot de passe.");
         return 0;
     }
+
+    /* S'assurer que tout étudiant ajouté récemment possède bien son compte */
+    auth_synchroniser_etudiants(db);
 
     char hash_saisi[65];
     hacher_mot_de_passe(password, hash_saisi);

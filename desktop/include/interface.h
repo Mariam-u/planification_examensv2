@@ -22,12 +22,15 @@ typedef enum PageId {
 /* Capacités maximales des sélecteurs dynamiques de l'UI */
 #define MAX_UI_ITEMS 512
 
+/* Déclaration anticipée de l'Espace Étudiant */
+struct EspaceEtudiantUI;
+
 typedef struct AppUI {
     GtkApplication  *app;
     sqlite3         *db;
     Utilisateur      utilisateur_courant;
     GtkWidget       *fenetre;
-    GtkWidget       *pile_racine;     /* "login" <-> "admin_app" */
+    GtkWidget       *pile_racine;     /* "login" <-> "admin_app" <-> "student_app" */
     GtkWidget       *pile_pages;
     GtkWidget       *titre_page;
     GtkWidget       *sous_titre_page;
@@ -40,9 +43,13 @@ typedef struct AppUI {
     GtkWidget       *login_role_admin;
     GtkWidget       *login_role_etudiant;
     GtkWidget       *login_info_role;
+    GtkWidget       *login_user_lbl;
     GtkWidget       *login_user;
     GtkWidget       *login_pass;
     GtkWidget       *login_msg;
+
+    /* --- Espace Étudiant (Manar) --- */
+    struct EspaceEtudiantUI *espace_etudiant;
 
     /* --- Page Tableau de bord --- */
     GtkWidget *val_etudiants;

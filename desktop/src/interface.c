@@ -1,10 +1,11 @@
 /* interface.c — Application Desktop GTK4 (Modern Dashboard UI)
- * Palette : Bleu nuit (#0F172A), Blanc (#FFFFFF / #F1F5F9), Bleu clair (#38BDF8 / #0284C7).
+ * Palette Vert Sauge & Blanc Pur : #FFFFFF, #F6F9F2, #E9F5DB, #CFE1B9, #B5C99A, #718355, #87986A.
  * Connectée en temps réel à SQLite et à tous les modules métier. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "interface.h"
+#include "espace_etudiant.h"
 #include "database.h"
 #include "filiere.h"
 #include "etudiant.h"
@@ -49,98 +50,213 @@ static const InfoPage PAGES[8] = {
 /* ------------------------------------------------------------------ */
 
 static const char *CSS_DASHBOARD =
-    "window { background-color: #F1F5F9; font-family: 'Segoe UI', sans-serif; color: #0F172A; }"
-    ".sidebar { background-color: #0F172A; padding: 20px 14px; border-right: 1px solid #1E293B; }"
-    ".brand-title { color: #FFFFFF; font-size: 17px; font-weight: 700; }"
-    ".brand-sub { color: #38BDF8; font-size: 11px; font-weight: 600; letter-spacing: 0.6px; }"
-    ".nav-btn { background: transparent; color: #CBD5E1; border: none; border-radius: 10px;"
-    "           padding: 10px 14px; font-size: 13.5px; font-weight: 500; transition: all 180ms ease; }"
-    ".nav-btn:hover { background-color: #1E293B; color: #FFFFFF; }"
-    ".nav-btn.active { background-color: #0284C7; color: #FFFFFF; font-weight: 600;"
-    "                  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35); }"
-    ".topbar { background-color: #FFFFFF; padding: 16px 26px; border-bottom: 1px solid #E2E8F0; }"
-    ".page-title { font-size: 20px; font-weight: 700; color: #0F172A; }"
-    ".page-subtitle { font-size: 12.5px; color: #64748B; }"
-    ".badge-status { background-color: #E0F2FE; color: #0369A1; border-radius: 999px;"
-    "                padding: 5px 12px; font-size: 12px; font-weight: 600; }"
+    "* { font-family: 'Inter', 'DM Sans', 'Segoe UI', 'Roboto', 'Cantarell', sans-serif; }"
+    "window { background-color: #F6F9F2; color: #1F261E; }"
+    ".num-tabular, .stat-value, .edt-pill, .edt-meta, entry, spinbutton, calendar {"
+    "  font-variant-numeric: tabular-nums;"
+    "}"
+    "entry, passwordentry, spinbutton, dropdown > button {"
+    "  background-color: #FFFFFF; color: #1F261E; border: 1px solid #CFE1B9;"
+    "  border-radius: 10px; padding: 6px 10px;"
+    "}"
+    "entry:focus, passwordentry:focus-within, spinbutton:focus-within {"
+    "  border-color: #B5C99A; box-shadow: 0 0 0 2px rgba(181, 201, 154, 0.35);"
+    "}"
+    "calendar { background: #FFFFFF; color: #1F261E; border: 1px solid #CFE1B9; border-radius: 12px; padding: 6px; }"
+    "calendar:selected { background-color: #718355; color: #FFFFFF; border-radius: 8px; }"
+    ".sidebar { background-color: #FFFFFF; padding: 20px 14px; border-right: 1px solid #CFE1B9; }"
+    ".brand-title { color: #1F261E; font-size: 17px; font-weight: 700; }"
+    ".brand-sub { color: #718355; font-size: 11px; font-weight: 700; letter-spacing: 0.7px; }"
+    ".nav-btn { background: transparent; color: #5E695C; border: none; border-left: 3px solid transparent;"
+    "           border-radius: 0 10px 10px 0; padding: 10px 14px; font-size: 13.5px; font-weight: 500;"
+    "           transition: all 180ms ease; }"
+    ".nav-btn:hover { background-color: #F6F9F2; color: #1F261E; }"
+    ".nav-btn.active { background-color: #E9F5DB; color: #718355; font-weight: 700;"
+    "                  border-left: 3px solid #718355; }"
+    ".topbar { background-color: #FFFFFF; padding: 16px 26px; border-bottom: 1px solid #CFE1B9; }"
+    ".page-title { font-size: 20px; font-weight: 700; color: #1F261E; }"
+    ".page-subtitle { font-size: 12.5px; color: #5E695C; }"
+    ".badge-status { background-color: #E9F5DB; color: #718355; border: 1px solid #CFE1B9;"
+    "                border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; }"
     ".card { background-color: #FFFFFF; border-radius: 14px; padding: 16px 18px;"
-    "        border: 1px solid #E2E8F0; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }"
-    ".stat-card { border-top: 3px solid #38BDF8; }"
-    ".stat-label { color: #64748B; font-size: 11.5px; font-weight: 700; }"
-    ".stat-value { color: #0F172A; font-size: 26px; font-weight: 700; }"
-    ".section-title { font-size: 15px; font-weight: 700; color: #0F172A; }"
-    ".field-label { font-size: 12px; font-weight: 600; color: #334155; }"
-    ".muted { color: #64748B; font-size: 12.5px; }"
-    ".table-header { background-color: #0F172A; color: #FFFFFF; border-radius: 8px 8px 0 0;"
-    "                padding: 9px 12px; font-size: 12px; font-weight: 700; }"
-    ".table-box { border: 1px solid #E2E8F0; border-radius: 0 0 8px 8px; background: #FFFFFF; }"
-    ".table-box row { padding: 8px 12px; border-bottom: 1px solid #F1F5F9; transition: background 120ms; }"
-    ".table-box row:hover { background-color: #F8FAFC; }"
-    ".table-box row:selected { background-color: #E0F2FE; color: #0F172A; }"
-    ".btn-primary { background: #0284C7; color: #FFFFFF; border: none; border-radius: 8px;"
-    "               padding: 8px 14px; font-weight: 600; transition: all 150ms; }"
-    ".btn-primary:hover { background: #0369A1; }"
-    ".btn-secondary { background: #E2E8F0; color: #0F172A; border: none; border-radius: 8px;"
-    "                 padding: 8px 14px; font-weight: 600; }"
-    ".btn-secondary:hover { background: #CBD5E1; }"
-    ".btn-danger { background: #DC2626; color: #FFFFFF; border: none; border-radius: 8px;"
-    "              padding: 8px 14px; font-weight: 600; }"
-    ".btn-danger:hover { background: #B91C1C; }"
-    ".btn-success { background: #059669; color: #FFFFFF; border: none; border-radius: 8px;"
-    "               padding: 8px 14px; font-weight: 600; }"
-    ".btn-success:hover { background: #047857; }"
-    ".msg-ok { color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0;"
-    "          border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 600; }"
-    ".msg-err { color: #B91C1C; background: #FEF2F2; border: 1px solid #FECACA;"
-    "           border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 600; }"
-    ".filiere-card { background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 12px;"
-    "                padding: 10px 14px; transition: all 160ms ease; }"
-    ".filiere-card:hover { border-color: #38BDF8; background: #F8FAFC; }"
-    ".filiere-card.active { border-color: #0284C7; background: #E0F2FE;"
-    "                       box-shadow: 0 3px 10px rgba(2, 132, 199, 0.18); }"
-    ".filiere-code { background: #0F172A; color: #38BDF8; border-radius: 6px;"
-    "                padding: 2px 8px; font-size: 11px; font-weight: 700; }"
-    ".filiere-count { color: #0284C7; font-size: 12px; font-weight: 700; }"
-    ".edt-corner { background: #0F172A; color: #38BDF8; border-radius: 10px;"
-    "              padding: 10px 12px; font-size: 12px; font-weight: 700; }"
-    ".edt-col-head { background: #0F172A; color: #FFFFFF; border-radius: 10px;"
-    "                padding: 10px 12px; font-size: 12.5px; font-weight: 700; }"
-    ".edt-row-head { background: #1E293B; color: #E2E8F0; border-radius: 10px;"
+    "        border: 1px solid #CFE1B9; box-shadow: 0 2px 10px rgba(31, 38, 30, 0.04); }"
+    ".stat-card { border-top: 3px solid #B5C99A; }"
+    ".stat-label { color: #5E695C; font-size: 11.5px; font-weight: 700; letter-spacing: 0.3px; }"
+    ".stat-value { color: #1F261E; font-size: 26px; font-weight: 700; }"
+    ".section-title { font-size: 15px; font-weight: 700; color: #1F261E; }"
+    ".field-label { font-size: 12px; font-weight: 600; color: #1F261E; }"
+    ".muted { color: #5E695C; font-size: 12.5px; }"
+    ".table-header { background-color: #E9F5DB; color: #1F261E; border: 1px solid #CFE1B9;"
+    "                border-bottom: none; border-radius: 10px 10px 0 0;"
     "                padding: 10px 12px; font-size: 12px; font-weight: 700; }"
-    ".edt-cell { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 6px; }"
-    ".edt-cell-empty { background: #F1F5F9; border: 1px dashed #CBD5E1; }"
-    ".edt-exam-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-left: 4px solid #0284C7;"
+    ".table-box { border: 1px solid #CFE1B9; border-radius: 0 0 10px 10px; background: #FFFFFF; }"
+    ".table-box row { padding: 8px 12px; border-bottom: 1px solid #F6F9F2; transition: background 120ms; }"
+    ".table-box row:hover { background-color: #F6F9F2; }"
+    ".table-box row:selected { background-color: #E9F5DB; color: #1F261E; }"
+    ".btn-primary { background: #718355; color: #FFFFFF; border: none; border-radius: 10px;"
+    "               padding: 9px 15px; font-weight: 600; transition: all 150ms; }"
+    ".btn-primary:hover { background: #87986A; }"
+    ".btn-secondary { background: #E9F5DB; color: #1F261E; border: 1px solid #CFE1B9; border-radius: 10px;"
+    "                 padding: 9px 15px; font-weight: 600; }"
+    ".btn-secondary:hover { background: #CFE1B9; }"
+    ".btn-danger { background: #C84B4B; color: #FFFFFF; border: none; border-radius: 10px;"
+    "              padding: 9px 15px; font-weight: 600; }"
+    ".btn-danger:hover { background: #A93838; }"
+    ".btn-success { background: #87986A; color: #FFFFFF; border: none; border-radius: 10px;"
+    "               padding: 9px 15px; font-weight: 600; }"
+    ".btn-success:hover { background: #718355; }"
+    ".msg-ok { color: #3A5226; background: #E9F5DB; border: 1px solid #B5C99A;"
+    "          border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 600; }"
+    ".msg-err { color: #9B2C2C; background: #FDF2F2; border: 1px solid #F5C2C2;"
+    "           border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 600; }"
+    ".filiere-card { background: #FFFFFF; border: 1.5px solid #CFE1B9; border-radius: 12px;"
+    "                padding: 10px 14px; transition: all 160ms ease; }"
+    ".filiere-card:hover { border-color: #B5C99A; background: #F6F9F2; }"
+    ".filiere-card.active { border-color: #718355; background: #E9F5DB;"
+    "                       box-shadow: 0 3px 10px rgba(113, 131, 85, 0.16); }"
+    ".filiere-code { background: #718355; color: #FFFFFF; border-radius: 6px;"
+    "                padding: 2px 8px; font-size: 11px; font-weight: 700; }"
+    ".filiere-count { color: #718355; font-size: 12px; font-weight: 700; }"
+    ".edt-corner { background: #E9F5DB; color: #1F261E; border: 1px solid #CFE1B9; border-radius: 10px;"
+    "              padding: 10px 12px; font-size: 12px; font-weight: 700; }"
+    ".edt-col-head { background: #718355; color: #FFFFFF; border-radius: 10px;"
+    "                padding: 10px 12px; font-size: 12.5px; font-weight: 700; }"
+    ".edt-row-head { background: #E9F5DB; color: #1F261E; border: 1px solid #CFE1B9; border-radius: 10px;"
+    "                padding: 10px 12px; font-size: 12px; font-weight: 700; }"
+    ".edt-cell { background: #F6F9F2; border: 1px solid #CFE1B9; border-radius: 10px; padding: 6px; }"
+    ".edt-cell-empty { background: #FFFFFF; border: 1px dashed #CFE1B9; }"
+    ".edt-exam-card { background: #FFFFFF; border: 1px solid #CFE1B9; border-left: 4px solid #718355;"
     "                 border-radius: 8px; padding: 7px 9px; transition: all 140ms ease; }"
-    ".edt-exam-card:hover { background: #F0F9FF; border-color: #38BDF8; }"
-    ".edt-exam-card.selected { background: #E0F2FE; border-color: #0284C7;"
-    "                          box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25); }"
-    ".edt-fil-GI { border-left-color: #0284C7; }"
-    ".edt-fil-ID { border-left-color: #7C3AED; }"
-    ".edt-fil-TDIA { border-left-color: #0891B2; }"
-    ".edt-fil-GC { border-left-color: #D97706; }"
-    ".edt-fil-GEER { border-left-color: #059669; }"
-    ".edt-fil-GEE { border-left-color: #2563EB; }"
-    ".edt-fil-GM { border-left-color: #DC2626; }"
-    ".edt-pill { background: #0F172A; color: #38BDF8; border-radius: 5px;"
+    ".edt-exam-card:hover { background: #E9F5DB; border-color: #B5C99A; }"
+    ".edt-exam-card.selected { background: #CFE1B9; border-color: #718355;"
+    "                          box-shadow: 0 2px 8px rgba(113, 131, 85, 0.22); }"
+    ".edt-fil-GI { border-left-color: #718355; }"
+    ".edt-fil-ID { border-left-color: #87986A; }"
+    ".edt-fil-TDIA { border-left-color: #5E695C; }"
+    ".edt-fil-GC { border-left-color: #97A97C; }"
+    ".edt-fil-GEER { border-left-color: #4F6239; }"
+    ".edt-fil-GEE { border-left-color: #849B68; }"
+    ".edt-fil-GM { border-left-color: #A3B18A; }"
+    ".edt-pill { background: #E9F5DB; color: #718355; border: 1px solid #CFE1B9; border-radius: 5px;"
     "            padding: 1px 6px; font-size: 10.5px; font-weight: 700; }"
-    ".edt-mod-title { font-size: 12px; font-weight: 700; color: #0F172A; }"
-    ".edt-meta { font-size: 11px; color: #475569; }"
-    ".edt-fil-section { background: #FFFFFF; border: 1px solid #CBD5E1; border-top: 4px solid #0284C7;"
+    ".edt-mod-title { font-size: 12px; font-weight: 700; color: #1F261E; }"
+    ".edt-meta { font-size: 11px; color: #5E695C; }"
+    ".edt-fil-section { background: #FFFFFF; border: 1px solid #CFE1B9; border-top: 4px solid #B5C99A;"
     "                   border-radius: 12px; padding: 12px 14px; }"
-    ".login-bg { background: linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #0369A1 100%); }"
-    ".login-card { background: #FFFFFF; border-radius: 18px; padding: 32px 34px;"
-    "              border-top: 5px solid #38BDF8;"
-    "              box-shadow: 0 20px 45px rgba(2, 6, 23, 0.45); }"
-    ".login-title { font-size: 22px; font-weight: 700; color: #0F172A; }"
-    ".role-pill { background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1;"
-    "             border-radius: 9px; padding: 8px 14px; font-weight: 600; transition: all 150ms; }"
-    ".role-pill.active { background: #0F172A; color: #38BDF8; border-color: #0F172A; }"
-    ".sidebar-user { background: #1E293B; border-radius: 10px; padding: 10px 12px; }"
-    ".sidebar-user-name { color: #FFFFFF; font-size: 12.5px; font-weight: 700; }"
-    ".sidebar-user-role { color: #38BDF8; font-size: 11px; font-weight: 600; }"
-    ".btn-logout { background: #334155; color: #F8FAFC; border: none; border-radius: 8px;"
-    "              padding: 8px 12px; font-size: 12.5px; font-weight: 600; }"
-    ".btn-logout:hover { background: #DC2626; color: #FFFFFF; }";
+    /* --- Page de Connexion Vert Sauge & Lumineuse --- */
+    ".login-bg { background: linear-gradient(135deg, #E9F5DB 0%, #F6F9F2 48%, #CFE1B9 100%); }"
+    ".login-deco-circle { background: rgba(181, 201, 154, 0.30); border-radius: 999px; }"
+    ".login-deco-panel { background: rgba(255, 255, 255, 0.52); border: 1.5px solid #CFE1B9; border-radius: 28px; }"
+    ".login-card { background: #FFFFFF; border-radius: 20px; padding: 34px 36px;"
+    "              border: 1.5px solid #CFE1B9;"
+    "              box-shadow: 0 18px 42px rgba(31, 38, 30, 0.08); }"
+    ".login-title { font-size: 22px; font-weight: 700; color: #1F261E; }"
+    ".role-pill { background: #F6F9F2; color: #5E695C; border: 1px solid #CFE1B9;"
+    "             border-radius: 999px; padding: 9px 16px; font-weight: 600; transition: all 150ms; }"
+    ".role-pill:hover { background: #E9F5DB; color: #1F261E; }"
+    ".role-pill.active { background: #718355; color: #FFFFFF; border-color: #718355;"
+    "                    box-shadow: 0 4px 12px rgba(113, 131, 85, 0.25); }"
+    ".sidebar-user { background: #F6F9F2; border: 1px solid #CFE1B9; border-radius: 12px; padding: 10px 12px; }"
+    ".sidebar-user-name { color: #1F261E; font-size: 12.5px; font-weight: 700; }"
+    ".sidebar-user-role { color: #718355; font-size: 11px; font-weight: 700; }"
+    ".btn-logout { background: #F6F9F2; color: #1F261E; border: 1px solid #CFE1B9; border-radius: 10px;"
+    "              padding: 8px 12px; font-size: 12.5px; font-weight: 600; transition: all 150ms; }"
+    ".btn-logout:hover { background: #E9F5DB; border-color: #B5C99A; color: #1F261E; }"
+    /* --- Espace Étudiant (3 colonnes) --- */
+    ".stu-sidebar { background: #FFFFFF; padding: 22px 16px; border-right: 1px solid #CFE1B9; }"
+    ".stu-logo-badge { background: #718355; color: #FFFFFF; border-radius: 10px;"
+    "                  padding: 7px 10px; font-size: 13px; font-weight: 700; }"
+    ".stu-nav-btn { background: transparent; color: #5E695C; border: none;"
+    "               border-left: 3px solid transparent; border-radius: 0 10px 10px 0;"
+    "               padding: 10px 14px; font-size: 13.5px; font-weight: 500; transition: all 160ms; }"
+    ".stu-nav-btn:hover { background: #F6F9F2; color: #1F261E; }"
+    ".stu-nav-btn.active { background: #E9F5DB; color: #718355; font-weight: 700;"
+    "                      border-left: 3px solid #718355; }"
+    ".stu-notif-pill { background: #718355; color: #FFFFFF; border-radius: 999px;"
+    "                  padding: 1px 7px; font-size: 11px; font-weight: 700; }"
+    ".stu-profile-card { background: #FFFFFF; border: 1px solid #CFE1B9; border-radius: 16px;"
+    "                    padding: 14px; box-shadow: 0 4px 14px rgba(31, 38, 30, 0.05); }"
+    ".stu-avatar { background: #E9F5DB; color: #718355; border: 1.5px solid #CFE1B9;"
+    "              border-radius: 999px; min-width: 38px; min-height: 38px;"
+    "              font-size: 13px; font-weight: 700; }"
+    ".stu-avatar-lg { background: #E9F5DB; color: #718355; border: 2px solid #B5C99A;"
+    "                 border-radius: 999px; min-width: 62px; min-height: 62px;"
+    "                 font-size: 20px; font-weight: 700; }"
+    ".stu-profile-name { color: #1F261E; font-size: 13px; font-weight: 700; }"
+    ".stu-profile-meta { color: #5E695C; font-size: 11px; }"
+    ".stu-centre-canvas { background: #F6F9F2; }"
+    ".stu-right-panel { background: #FFFFFF; padding: 20px 18px; border-left: 1px solid #CFE1B9; }"
+    ".stu-main-title { font-size: 20px; font-weight: 700; color: #1F261E; }"
+    ".stu-sub-title { font-size: 15px; font-weight: 700; color: #1F261E; }"
+    ".stu-week-label { font-size: 14px; font-weight: 600; color: #5E695C; }"
+    ".stu-icon-btn { background: #FFFFFF; color: #1F261E; border: 1px solid #CFE1B9;"
+    "                border-radius: 8px; padding: 3px 10px; font-weight: 700; }"
+    ".stu-icon-btn:hover { background: #E9F5DB; border-color: #B5C99A; }"
+    ".stu-view-pill { background: #FFFFFF; color: #1F261E; border: 1px solid #CFE1B9;"
+    "                 border-radius: 10px; padding: 6px 14px; font-size: 12.5px; font-weight: 600; }"
+    ".stu-grid-container { background: #FFFFFF; border: 1px solid #CFE1B9; border-radius: 16px; padding: 14px; }"
+    ".stu-day-head { background: #F6F9F2; color: #1F261E; border: 1px solid transparent;"
+    "                border-radius: 10px; padding: 8px 4px; transition: all 140ms; }"
+    ".stu-day-head:hover { background: #E9F5DB; }"
+    ".stu-day-head.has-exam { background: #E9F5DB; border-color: #CFE1B9; }"
+    ".stu-day-head.selected { background: #718355; color: #FFFFFF; }"
+    ".stu-day-head.selected label { color: #FFFFFF; }"
+    ".stu-day-num { font-size: 14px; font-weight: 700; }"
+    ".stu-day-name { font-size: 11px; color: #5E695C; }"
+    ".stu-time-axis { font-size: 11px; color: #5E695C; padding-right: 8px; padding-top: 2px; }"
+    ".stu-slot-cell { border-top: 1px solid #F6F9F2; border-right: 1px solid #F6F9F2; }"
+    ".stu-grid-card { border: none; border-radius: 10px; padding: 8px 10px; margin: 2px;"
+    "                 transition: all 140ms ease; }"
+    ".stu-grid-card:hover { box-shadow: 0 3px 10px rgba(31, 38, 30, 0.10); }"
+    ".stu-pastel-sage { background: #E9F5DB; border-left: 3.5px solid #718355; }"
+    ".stu-pastel-soft { background: #CFE1B9; border-left: 3.5px solid #5E695C; }"
+    ".stu-pastel-lav { background: #F3F0FF; border-left: 3.5px solid #8B6FD9; }"
+    ".stu-pastel-peach { background: #FFF3E6; border-left: 3.5px solid #D97706; }"
+    ".stu-grid-code { font-size: 10.5px; font-weight: 700; color: #5E695C; }"
+    ".stu-grid-title { font-size: 12px; font-weight: 700; color: #1F261E; }"
+    ".stu-grid-meta { font-size: 11px; color: #5E695C; }"
+    ".stu-grid-time { font-size: 10.5px; font-weight: 700; color: #1F261E; }"
+    ".stu-module-card { background: #FFFFFF; border: 1px solid #CFE1B9; border-radius: 14px;"
+    "                   padding: 12px 14px; transition: all 140ms; }"
+    ".stu-module-card:hover { background: #E9F5DB; border-color: #B5C99A; }"
+    ".stu-mod-ico { min-width: 38px; min-height: 38px; border-radius: 10px; color: #1F261E; }"
+    ".stu-mod-ico-1 { background: #E9F5DB; }"
+    ".stu-mod-ico-2 { background: #CFE1B9; }"
+    ".stu-mod-ico-3 { background: #F3F0FF; }"
+    ".stu-mod-ico-4 { background: #FFF3E6; }"
+    ".stu-mod-title { font-size: 13px; font-weight: 700; color: #1F261E; }"
+    ".stu-mod-sub { font-size: 11.5px; color: #5E695C; }"
+    ".stu-mod-chev { font-size: 14px; font-weight: 700; color: #5E695C; }"
+    ".stu-search-entry { background: #F6F9F2; border: 1px solid #CFE1B9; border-radius: 999px; padding: 4px 10px; }"
+    ".stu-mini-cal-card { background: #FFFFFF; border: 1px solid #CFE1B9; border-radius: 16px; padding: 14px; }"
+    ".stu-cal-dow { font-size: 11px; font-weight: 600; color: #5E695C; }"
+    ".stu-cal-day { background: transparent; color: #1F261E; border: none; border-radius: 999px;"
+    "               padding: 3px 0; min-height: 28px; font-size: 11.5px; font-weight: 500; }"
+    ".stu-cal-day:hover { background: #F6F9F2; }"
+    ".stu-cal-day.out { color: #B5C99A; }"
+    ".stu-cal-day.has-exam { background: #E9F5DB; font-weight: 700; }"
+    ".stu-cal-day.selected { background: #718355; color: #FFFFFF; font-weight: 700; }"
+    ".stu-cal-dot { color: #718355; font-size: 9px; margin-top: -4px; }"
+    ".stu-cal-dot-sel { color: #FFFFFF; font-size: 9px; margin-top: -4px; }"
+    ".stu-tl-date { font-size: 12px; font-weight: 700; color: #5E695C; margin-top: 6px; }"
+    ".stu-tl-card { background: #FFFFFF; border: 1px solid #E9F5DB; border-radius: 14px;"
+    "               padding: 10px 12px; transition: all 140ms; }"
+    ".stu-tl-card:hover { background: #F6F9F2; border-color: #CFE1B9; }"
+    ".stu-tl-time { font-size: 13px; font-weight: 700; color: #1F261E; min-width: 44px; }"
+    ".stu-tl-bar { min-width: 3px; min-height: 30px; border-radius: 3px; }"
+    ".stu-tl-bar-1 { background: #718355; }"
+    ".stu-tl-bar-2 { background: #87986A; }"
+    ".stu-tl-bar-3 { background: #8B6FD9; }"
+    ".stu-tl-bar-4 { background: #D97706; }"
+    ".stu-tl-meta { font-size: 11px; color: #5E695C; }"
+    ".stu-tl-title { font-size: 12.5px; font-weight: 700; color: #1F261E; }"
+    ".stu-emploi-row { background: #F6F9F2; border: 1px solid #E9F5DB; border-radius: 12px; padding: 10px 14px; }"
+    ".stu-badge-time { background: #718355; color: #FFFFFF; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; }"
+    ".stu-badge-room { background: #E9F5DB; color: #718355; border: 1px solid #CFE1B9; border-radius: 10px;"
+    "                  padding: 7px 12px; font-size: 12.5px; font-weight: 700; min-width: 90px; }"
+    ".stu-pill-soft { background: #E9F5DB; color: #718355; border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; }"
+    ".stu-notif-card { border-left: 4px solid #718355; }"
+    ".stu-kpi-mini { background: #F6F9F2; border: 1px solid #CFE1B9; border-radius: 12px; padding: 10px 12px; }";
 
 /* ------------------------------------------------------------------ */
 /*  Utilitaires UI génériques                                         */
@@ -277,7 +393,7 @@ static void dessiner_graph_dates(GtkDrawingArea *area, cairo_t *cr,
     (void)area;
     AppUI *ui = (AppUI *)user_data;
 
-    cairo_set_source_rgb(cr, 0.98, 0.99, 1.0);
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
     cairo_rectangle(cr, 0, 0, w, h);
     cairo_fill(cr);
 
@@ -300,9 +416,9 @@ static void dessiner_graph_dates(GtkDrawingArea *area, cairo_t *cr,
     }
 
     if (n == 0) {
-        cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+        cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 13.0);
-        cairo_set_source_rgb(cr, 0.45, 0.52, 0.62);
+        cairo_set_source_rgb(cr, 0.369, 0.412, 0.361); /* #5E695C */
         cairo_move_to(cr, 24, h / 2.0);
         cairo_show_text(cr, "Aucun examen programme pour le moment.");
         return;
@@ -316,7 +432,7 @@ static void dessiner_graph_dates(GtkDrawingArea *area, cairo_t *cr,
     if (bar_w > 56) bar_w = 56;
 
     /* Lignes de repère */
-    cairo_set_source_rgb(cr, 0.89, 0.92, 0.96);
+    cairo_set_source_rgb(cr, 0.914, 0.961, 0.859); /* #E9F5DB */
     cairo_set_line_width(cr, 1.0);
     for (int g = 0; g <= 4; g++) {
         double y = pad_t + (gh * g) / 4.0;
@@ -330,23 +446,23 @@ static void dessiner_graph_dates(GtkDrawingArea *area, cairo_t *cr,
         double x = pad_l + i * slot + (slot - bar_w) / 2.0;
         double y = pad_t + gh - bh;
 
-        cairo_set_source_rgb(cr, 0.008, 0.518, 0.780); /* #0284C7 */
+        cairo_set_source_rgb(cr, 0.443, 0.514, 0.333); /* #718355 */
         cairo_rectangle(cr, x, y, bar_w, bh);
         cairo_fill(cr);
 
         /* Valeur au-dessus */
         char vbuf[16];
         snprintf(vbuf, sizeof(vbuf), "%d", counts[i]);
-        cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+        cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
         cairo_set_font_size(cr, 11.5);
-        cairo_set_source_rgb(cr, 0.06, 0.09, 0.16);
+        cairo_set_source_rgb(cr, 0.122, 0.149, 0.118); /* #1F261E */
         cairo_move_to(cr, x + bar_w / 2.0 - 4, y - 5);
         cairo_show_text(cr, vbuf);
 
         /* Date en dessous (MM-JJ) */
-        cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+        cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 10.5);
-        cairo_set_source_rgb(cr, 0.39, 0.45, 0.55);
+        cairo_set_source_rgb(cr, 0.369, 0.412, 0.361); /* #5E695C */
         cairo_move_to(cr, x, pad_t + gh + 16);
         cairo_show_text(cr, strlen(dates[i]) >= 10 ? dates[i] + 5 : dates[i]);
     }
@@ -357,7 +473,7 @@ static void dessiner_graph_modules(GtkDrawingArea *area, cairo_t *cr,
     (void)area;
     AppUI *ui = (AppUI *)user_data;
 
-    cairo_set_source_rgb(cr, 0.98, 0.99, 1.0);
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
     cairo_rectangle(cr, 0, 0, w, h);
     cairo_fill(cr);
 
@@ -381,9 +497,9 @@ static void dessiner_graph_modules(GtkDrawingArea *area, cairo_t *cr,
     }
 
     if (n == 0) {
-        cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+        cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 13.0);
-        cairo_set_source_rgb(cr, 0.45, 0.52, 0.62);
+        cairo_set_source_rgb(cr, 0.369, 0.412, 0.361);
         cairo_move_to(cr, 24, h / 2.0);
         cairo_show_text(cr, "Aucun module enregistre.");
         return;
@@ -397,29 +513,29 @@ static void dessiner_graph_modules(GtkDrawingArea *area, cairo_t *cr,
 
     for (int i = 0; i < n; i++) {
         double y = 14.0 + i * row_h;
-        cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+        cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 11.5);
-        cairo_set_source_rgb(cr, 0.06, 0.09, 0.16);
+        cairo_set_source_rgb(cr, 0.122, 0.149, 0.118); /* #1F261E */
         char lbl[22];
         snprintf(lbl, sizeof(lbl), "%.19s", noms[i]);
         cairo_move_to(cr, 12, y + 16);
         cairo_show_text(cr, lbl);
 
-        /* Piste grise */
-        cairo_set_source_rgb(cr, 0.89, 0.92, 0.96);
+        /* Piste vert sauge très clair */
+        cairo_set_source_rgb(cr, 0.914, 0.961, 0.859); /* #E9F5DB */
         cairo_rectangle(cr, label_w, y + 5, bar_max, 14);
         cairo_fill(cr);
 
-        /* Barre bleu clair / bleu nuit alternée */
+        /* Barres vert sauge alternées (#718355 / #B5C99A) */
         double bw = (bar_max * counts[i]) / (double)max_c;
-        if (i % 2 == 0) cairo_set_source_rgb(cr, 0.059, 0.090, 0.165);
-        else            cairo_set_source_rgb(cr, 0.220, 0.741, 0.973);
+        if (i % 2 == 0) cairo_set_source_rgb(cr, 0.443, 0.514, 0.333); /* #718355 */
+        else            cairo_set_source_rgb(cr, 0.710, 0.788, 0.604); /* #B5C99A */
         cairo_rectangle(cr, label_w, y + 5, bw, 14);
         cairo_fill(cr);
 
         char vbuf[16];
         snprintf(vbuf, sizeof(vbuf), "%d", counts[i]);
-        cairo_set_source_rgb(cr, 0.20, 0.25, 0.33);
+        cairo_set_source_rgb(cr, 0.369, 0.412, 0.361); /* #5E695C */
         cairo_move_to(cr, label_w + bar_max + 8, y + 16);
         cairo_show_text(cr, vbuf);
     }
@@ -2660,13 +2776,13 @@ static void on_draw_page(GtkPrintOperation *op, GtkPrintContext *ctx,
     cairo_t *cr = gtk_print_context_get_cairo_context(ctx);
     double w = gtk_print_context_get_width(ctx);
 
-    cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+    cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 14.0);
-    cairo_set_source_rgb(cr, 0.06, 0.09, 0.16);
+    cairo_set_source_rgb(cr, 0.122, 0.149, 0.118); /* #1F261E */
     cairo_move_to(cr, 20, 30);
     cairo_show_text(cr, "PLANNING DES EXAMENS — ENSAH");
 
-    cairo_set_source_rgb(cr, 0.01, 0.52, 0.78);
+    cairo_set_source_rgb(cr, 0.443, 0.514, 0.333); /* #718355 */
     cairo_set_line_width(cr, 1.2);
     cairo_move_to(cr, 20, 38);
     cairo_line_to(cr, w - 20, 38);
@@ -2674,7 +2790,7 @@ static void on_draw_page(GtkPrintOperation *op, GtkPrintContext *ctx,
 
     double y = 55.0;
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.06, 0.09, 0.16);
+    cairo_set_source_rgb(cr, 0.122, 0.149, 0.118);
     int idx = 0;
     int start = page_nr * ps->lignes_par_page;
     int end   = start + ps->lignes_par_page;
@@ -2797,11 +2913,27 @@ static void actualiser_etat_role_login(AppUI *ui) {
         gtk_widget_remove_css_class(ui->login_role_etudiant, "active");
         gtk_label_set_text(GTK_LABEL(ui->login_info_role),
             "Portail Administrateur — acces complet (defaut : admin / admin123)");
+        if (ui->login_user_lbl)
+            gtk_label_set_text(GTK_LABEL(ui->login_user_lbl), "Identifiant");
+        if (ui->login_user) {
+            gtk_entry_set_placeholder_text(GTK_ENTRY(ui->login_user), "ex: admin");
+            const char *cur = gtk_editable_get_text(GTK_EDITABLE(ui->login_user));
+            if (cur == NULL || cur[0] == '\0')
+                gtk_editable_set_text(GTK_EDITABLE(ui->login_user), "admin");
+        }
     } else {
         gtk_widget_remove_css_class(ui->login_role_admin, "active");
         gtk_widget_add_css_class(ui->login_role_etudiant, "active");
         gtk_label_set_text(GTK_LABEL(ui->login_info_role),
-            "Espace Etudiant : bientot disponible (utilisez Administrateur pour l'instant).");
+            "Espace Etudiant — connectez-vous avec votre CNE (mot de passe initial = votre CNE, ex: ENSAH-GI-001)");
+        if (ui->login_user_lbl)
+            gtk_label_set_text(GTK_LABEL(ui->login_user_lbl), "CNE");
+        if (ui->login_user) {
+            gtk_entry_set_placeholder_text(GTK_ENTRY(ui->login_user), "ex: ENSAH-GI-001");
+            const char *cur = gtk_editable_get_text(GTK_EDITABLE(ui->login_user));
+            if (cur != NULL && strcmp(cur, "admin") == 0)
+                gtk_editable_set_text(GTK_EDITABLE(ui->login_user), "");
+        }
     }
     afficher_msg(ui->login_msg, NULL, 0);
 }
@@ -2821,12 +2953,6 @@ static void on_login_role_etudiant(GtkButton *b, gpointer data) {
 }
 
 static void tenter_connexion(AppUI *ui) {
-    if (ui->login_role_sel == ROLE_ETUDIANT) {
-        afficher_msg(ui->login_msg,
-                     "L'espace Etudiant n'est pas encore active. Selectionnez Administrateur.", 1);
-        return;
-    }
-
     const char *user = gtk_editable_get_text(GTK_EDITABLE(ui->login_user));
     const char *pass = gtk_editable_get_text(GTK_EDITABLE(ui->login_pass));
     Utilisateur u;
@@ -2836,6 +2962,21 @@ static void tenter_connexion(AppUI *ui) {
         afficher_msg(ui->login_msg, err, 1);
         return;
     }
+
+    if (ui->login_role_sel == ROLE_ETUDIANT) {
+        if (u.role != ROLE_ETUDIANT || u.id_etudiant <= 0) {
+            afficher_msg(ui->login_msg,
+                         "Acces refuse : veuillez saisir un CNE etudiant valide.", 1);
+            return;
+        }
+        ui->utilisateur_courant = u;
+        gtk_editable_set_text(GTK_EDITABLE(ui->login_pass), "");
+        afficher_msg(ui->login_msg, NULL, 0);
+        espace_etudiant_charger_session(ui, &u);
+        gtk_stack_set_visible_child_name(GTK_STACK(ui->pile_racine), "student_app");
+        return;
+    }
+
     if (u.role != ROLE_ADMIN) {
         afficher_msg(ui->login_msg, "Acces refuse : ce compte n'est pas Administrateur.", 1);
         return;
@@ -2867,6 +3008,7 @@ static void on_logout_clicked(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     memset(&ui->utilisateur_courant, 0, sizeof(ui->utilisateur_courant));
+    espace_etudiant_reinitialiser(ui);
     gtk_editable_set_text(GTK_EDITABLE(ui->login_pass), "");
     afficher_msg(ui->login_msg, NULL, 0);
     gtk_stack_set_visible_child_name(GTK_STACK(ui->pile_racine), "login");
@@ -2962,17 +3104,35 @@ static void on_changer_mdp_clicked(GtkButton *b, gpointer data) {
 }
 
 static GtkWidget *creer_vue_login(AppUI *ui) {
-    GtkWidget *fond = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_widget_add_css_class(fond, "login-bg");
-    gtk_widget_set_hexpand(fond, TRUE);
-    gtk_widget_set_vexpand(fond, TRUE);
+    GtkWidget *overlay = gtk_overlay_new();
+    gtk_widget_add_css_class(overlay, "login-bg");
+    gtk_widget_set_hexpand(overlay, TRUE);
+    gtk_widget_set_vexpand(overlay, TRUE);
+
+    /* Formes géométriques décoratives douces en arrière-plan */
+    GtkWidget *deco1 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(deco1, "login-deco-circle");
+    gtk_widget_set_size_request(deco1, 340, 340);
+    gtk_widget_set_halign(deco1, GTK_ALIGN_START);
+    gtk_widget_set_valign(deco1, GTK_ALIGN_START);
+    gtk_widget_set_margin_start(deco1, -90);
+    gtk_widget_set_margin_top(deco1, -80);
+    gtk_overlay_set_child(GTK_OVERLAY(overlay), deco1);
+
+    GtkWidget *deco2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(deco2, "login-deco-panel");
+    gtk_widget_set_size_request(deco2, 320, 260);
+    gtk_widget_set_halign(deco2, GTK_ALIGN_END);
+    gtk_widget_set_valign(deco2, GTK_ALIGN_END);
+    gtk_widget_set_margin_end(deco2, 50);
+    gtk_widget_set_margin_bottom(deco2, 40);
+    gtk_overlay_add_overlay(GTK_OVERLAY(overlay), deco2);
 
     GtkWidget *carte = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     gtk_widget_add_css_class(carte, "login-card");
-    gtk_widget_set_size_request(carte, 430, -1);
+    gtk_widget_set_size_request(carte, 440, -1);
     gtk_widget_set_halign(carte, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(carte, GTK_ALIGN_CENTER);
-    gtk_widget_set_vexpand(carte, TRUE);
 
     GtkWidget *sub = gtk_label_new("ENSAH • PLANIFEXAMENS PRO");
     gtk_widget_add_css_class(sub, "brand-sub");
@@ -3005,8 +3165,18 @@ static GtkWidget *creer_vue_login(AppUI *ui) {
     gtk_box_append(GTK_BOX(carte), roles_row);
     gtk_box_append(GTK_BOX(carte), ui->login_info_role);
 
-    gtk_box_append(GTK_BOX(carte), creer_champ("Identifiant", &ui->login_user, "ex: admin"));
+    GtkWidget *user_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    ui->login_user_lbl = gtk_label_new("Identifiant");
+    gtk_widget_add_css_class(ui->login_user_lbl, "field-label");
+    gtk_widget_set_halign(ui->login_user_lbl, GTK_ALIGN_START);
+    ui->login_user = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(ui->login_user), "ex: admin");
     gtk_editable_set_text(GTK_EDITABLE(ui->login_user), "admin");
+    gtk_widget_set_hexpand(ui->login_user, TRUE);
+    g_signal_connect(ui->login_user, "activate", G_CALLBACK(on_login_entry_activate), ui);
+    gtk_box_append(GTK_BOX(user_box), ui->login_user_lbl);
+    gtk_box_append(GTK_BOX(user_box), ui->login_user);
+    gtk_box_append(GTK_BOX(carte), user_box);
 
     GtkWidget *lp = gtk_label_new("Mot de passe");
     gtk_widget_add_css_class(lp, "field-label");
@@ -3031,8 +3201,8 @@ static GtkWidget *creer_vue_login(AppUI *ui) {
     ui->login_role_sel = ROLE_ADMIN;
     actualiser_etat_role_login(ui);
 
-    gtk_box_append(GTK_BOX(fond), carte);
-    return fond;
+    gtk_overlay_add_overlay(GTK_OVERLAY(overlay), carte);
+    return overlay;
 }
 
 /* ------------------------------------------------------------------ */
@@ -3184,8 +3354,8 @@ void interface_activer(GtkApplication *app, gpointer user_data) {
 
     ui->fenetre = gtk_application_window_new(app);
     gtk_window_set_title(GTK_WINDOW(ui->fenetre),
-                         "PlanifExamens Pro — Authentification & Administration");
-    gtk_window_set_default_size(GTK_WINDOW(ui->fenetre), 1260, 780);
+                         "PlanifExamens Pro — ENSAH");
+    gtk_window_set_default_size(GTK_WINDOW(ui->fenetre), 1280, 800);
 
     ui->pile_racine = gtk_stack_new();
     gtk_stack_set_transition_type(GTK_STACK(ui->pile_racine),
@@ -3195,6 +3365,9 @@ void interface_activer(GtkApplication *app, gpointer user_data) {
 
     gtk_stack_add_named(GTK_STACK(ui->pile_racine), creer_vue_login(ui), "login");
     gtk_stack_add_named(GTK_STACK(ui->pile_racine), creer_vue_admin(ui), "admin_app");
+    gtk_stack_add_named(GTK_STACK(ui->pile_racine),
+                        espace_etudiant_creer(ui, G_CALLBACK(on_logout_clicked)),
+                        "student_app");
 
     interface_aller_page(ui, PAGE_DASHBOARD);
     gtk_stack_set_visible_child_name(GTK_STACK(ui->pile_racine), "login");

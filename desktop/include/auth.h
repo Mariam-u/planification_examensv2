@@ -21,8 +21,13 @@ typedef struct Utilisateur {
 } Utilisateur;
 
 /* Crée la table utilisateurs et insère le compte admin par défaut
- * (identifiant : admin, mot de passe : admin123) s'il n'existe pas encore. */
+ * (identifiant : admin, mot de passe : admin123) s'il n'existe pas encore,
+ * puis synchronise les comptes étudiants depuis la table etudiants. */
 void auth_initialiser(sqlite3 *db);
+
+/* Crée (INSERT OR IGNORE) un compte utilisateur pour chaque étudiant de la table
+ * etudiants qui n'en possède pas encore (username = CNE, mot de passe initial = CNE). */
+void auth_synchroniser_etudiants(sqlite3 *db);
 
 /* Vérifie username + password.
  * Retourne 1 si authentifié (remplit *out), 0 sinon (message dans err). */
