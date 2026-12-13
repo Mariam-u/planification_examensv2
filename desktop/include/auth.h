@@ -9,7 +9,8 @@
 typedef enum RoleUtilisateur {
     ROLE_INCONNU = 0,
     ROLE_ADMIN,
-    ROLE_ETUDIANT
+    ROLE_ETUDIANT,
+    ROLE_SURVEILLANT
 } RoleUtilisateur;
 
 typedef struct Utilisateur {
@@ -18,16 +19,21 @@ typedef struct Utilisateur {
     RoleUtilisateur role;
     char            nom_affiche[80];
     int             id_etudiant;    /* > 0 si role == ROLE_ETUDIANT */
+    int             id_surveillant; /* > 0 si role == ROLE_SURVEILLANT */
 } Utilisateur;
 
-/* Crée la table utilisateurs et insère le compte admin par défaut
+/* Crée/migre la table utilisateurs et insère le compte admin par défaut
  * (identifiant : admin, mot de passe : admin123) s'il n'existe pas encore,
- * puis synchronise les comptes étudiants depuis la table etudiants. */
+ * puis synchronise les comptes étudiants et surveillants. */
 void auth_initialiser(sqlite3 *db);
 
 /* Crée (INSERT OR IGNORE) un compte utilisateur pour chaque étudiant de la table
  * etudiants qui n'en possède pas encore (username = CNE, mot de passe initial = CNE). */
 void auth_synchroniser_etudiants(sqlite3 *db);
+
+/* Synchronise les comptes surveillants et crée le compte de démonstration
+ * (surv1 / surv123) s'il n'existe aucun compte surveillant en base. */
+void auth_synchroniser_surveillants(sqlite3 *db);
 
 /* Vérifie username + password.
  * Retourne 1 si authentifié (remplit *out), 0 sinon (message dans err). */

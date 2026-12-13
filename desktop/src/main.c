@@ -4,6 +4,7 @@
 #include "database.h"
 #include "interface.h"
 #include "espace_etudiant.h"
+#include "espace_surveillant.h"
 
 int main(int argc, char **argv) {
     AppUI *ui = (AppUI *)calloc(1, sizeof(AppUI));
@@ -26,6 +27,7 @@ int main(int argc, char **argv) {
 
     g_object_unref(app);
     espace_etudiant_liberer(ui);
+    espace_surveillant_liberer(ui);
     db_fermer(ui->db);
     free(ui);
     return status;

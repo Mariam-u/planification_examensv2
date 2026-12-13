@@ -1,8 +1,8 @@
 # Makefile — Application Desktop Planification des Examens (C99 + GTK4 + SQLite3)
 CC      = gcc
 PKG_CFG = pkg-config
-CFLAGS  = -Wall -Wextra -std=c99 -Iinclude $(shell $(PKG_CFG) --cflags gtk4 sqlite3)
-LIBS    = $(shell $(PKG_CFG) --libs gtk4 sqlite3) -mwindows
+CFLAGS  = -Wall -Wextra -std=c99 -Iinclude $(shell $(PKG_CFG) --cflags gtk4 sqlite3 cairo)
+LIBS    = $(shell $(PKG_CFG) --libs gtk4 sqlite3 cairo) -mwindows
 
 SRCDIR  = src
 BLDDIR  = build
