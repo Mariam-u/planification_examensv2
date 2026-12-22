@@ -2,12 +2,40 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include "etudiant.h"
 
 static void copier_str(char *dst, const char *src, size_t max) {
     if (src == NULL) { dst[0] = '\0'; return; }
     strncpy(dst, src, max - 1);
     dst[max - 1] = '\0';
+}
+
+void etudiant_normaliser_cne(char *cne) {
+    if (cne == NULL) return;
+    size_t len = strlen(cne);
+    size_t deb = 0;
+    while (deb < len && isspace((unsigned char)cne[deb])) deb++;
+    if (deb > 0) memmove(cne, cne + deb, len - deb + 1);
+    len = strlen(cne);
+    while (len > 0 && isspace((unsigned char)cne[len - 1])) {
+        cne[len - 1] = '\0';
+        len--;
+    }
+    if (cne[0] != '\0' && isalpha((unsigned char)cne[0])) {
+        cne[0] = (char)toupper((unsigned char)cne[0]);
+    }
+}
+
+int etudiant_cne_est_valide(const char *cne) {
+    if (cne == NULL) return 0;
+    size_t len = strlen(cne);
+    if (len != 8 && len != 9) return 0; /* 1 lettre majuscule + 7 ou 8 chiffres */
+    if (cne[0] < 'A' || cne[0] > 'Z') return 0;
+    for (size_t i = 1; i < len; i++) {
+        if (!isdigit((unsigned char)cne[i])) return 0;
+    }
+    return 1;
 }
 
 static void remplir_depuis_stmt(sqlite3_stmt *st, Etudiant *e) {
@@ -37,12 +65,16 @@ static int cne_existe_ailleurs(sqlite3 *db, const char *cne, int ignorer_id) {
 
 int etudiant_ajouter(sqlite3 *db, const Etudiant *e, char *err, size_t err_len) {
     if (db == NULL || e == NULL) return -1;
-    if (e->cne[0] == '\0' || e->nom[0] == '\0' || e->prenom[0] == '\0' || e->filiere[0] == '\0') {
+    char cne_norm[MAX_CNE];
+    copier_str(cne_norm, e->cne, sizeof(cne_norm));
+    etudiant_normaliser_cne(cne_norm);
+
+    if (cne_norm[0] == '\0' || e->nom[0] == '\0' || e->prenom[0] == '\0' || e->filiere[0] == '\0') {
         if (err) snprintf(err, err_len, "Tous les champs (Numero/CNE, Nom, Prenom, Filiere) sont obligatoires.");
         return -1;
     }
-    if (cne_existe_ailleurs(db, e->cne, -1)) {
-        if (err) snprintf(err, err_len, "Un etudiant avec le numero/CNE '%s' existe deja.", e->cne);
+    if (cne_existe_ailleurs(db, cne_norm, -1)) {
+        if (err) snprintf(err, err_len, "Un etudiant avec le numero/CNE '%s' existe deja.", cne_norm);
         return -1;
     }
 
@@ -54,7 +86,7 @@ int etudiant_ajouter(sqlite3 *db, const Etudiant *e, char *err, size_t err_len) 
         return -1;
     }
 
-    sqlite3_bind_text(st, 1, e->cne,     -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 1, cne_norm,   -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 2, e->nom,     -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 3, e->prenom,  -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 4, e->filiere, -1, SQLITE_TRANSIENT);
@@ -66,7 +98,7 @@ int etudiant_ajouter(sqlite3 *db, const Etudiant *e, char *err, size_t err_len) 
     if (rc != SQLITE_DONE) {
         if (err) {
             if (rc == SQLITE_CONSTRAINT)
-                snprintf(err, err_len, "Un etudiant avec le CNE '%s' existe deja.", e->cne);
+                snprintf(err, err_len, "Un etudiant avec le CNE '%s' existe deja.", cne_norm);
             else
                 snprintf(err, err_len, "Echec ajout etudiant : %s", sqlite3_errmsg(db));
         }
@@ -77,12 +109,16 @@ int etudiant_ajouter(sqlite3 *db, const Etudiant *e, char *err, size_t err_len) 
 
 int etudiant_modifier(sqlite3 *db, const Etudiant *e, char *err, size_t err_len) {
     if (db == NULL || e == NULL || e->id <= 0) return 0;
-    if (e->cne[0] == '\0' || e->nom[0] == '\0' || e->prenom[0] == '\0' || e->filiere[0] == '\0') {
+    char cne_norm[MAX_CNE];
+    copier_str(cne_norm, e->cne, sizeof(cne_norm));
+    etudiant_normaliser_cne(cne_norm);
+
+    if (cne_norm[0] == '\0' || e->nom[0] == '\0' || e->prenom[0] == '\0' || e->filiere[0] == '\0') {
         if (err) snprintf(err, err_len, "Tous les champs sont obligatoires.");
         return 0;
     }
-    if (cne_existe_ailleurs(db, e->cne, e->id)) {
-        if (err) snprintf(err, err_len, "Le numero/CNE '%s' est deja utilise par un autre etudiant.", e->cne);
+    if (cne_existe_ailleurs(db, cne_norm, e->id)) {
+        if (err) snprintf(err, err_len, "Le numero/CNE '%s' est deja utilise par un autre etudiant.", cne_norm);
         return 0;
     }
 
@@ -94,7 +130,7 @@ int etudiant_modifier(sqlite3 *db, const Etudiant *e, char *err, size_t err_len)
         return 0;
     }
 
-    sqlite3_bind_text(st, 1, e->cne,     -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 1, cne_norm,   -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 2, e->nom,     -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 3, e->prenom,  -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 4, e->filiere, -1, SQLITE_TRANSIENT);
@@ -106,7 +142,7 @@ int etudiant_modifier(sqlite3 *db, const Etudiant *e, char *err, size_t err_len)
     if (rc != SQLITE_DONE) {
         if (err) {
             if (rc == SQLITE_CONSTRAINT)
-                snprintf(err, err_len, "Le CNE '%s' est deja utilise par un autre etudiant.", e->cne);
+                snprintf(err, err_len, "Le CNE '%s' est deja utilise par un autre etudiant.", cne_norm);
             else
                 snprintf(err, err_len, "Echec modification : %s", sqlite3_errmsg(db));
         }

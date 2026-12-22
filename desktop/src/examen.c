@@ -600,8 +600,8 @@ int examen_exporter_csv(const Examen *liste, const char *chemin_fichier) {
 }
 
 static void dessiner_entete_pdf(cairo_t *cr, double largeur, int num_page, const char *filiere) {
-    /* Bandeau bleu nuit */
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
+    /* Bandeau Bleu Marine ENSAH (#0B2545) */
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_rectangle(cr, 0, 0, largeur, 60);
     cairo_fill(cr);
 
@@ -616,13 +616,13 @@ static void dessiner_entete_pdf(cairo_t *cr, double largeur, int num_page, const
 
     cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.22, 0.74, 0.97); /* #38BDF8 */
+    cairo_set_source_rgb(cr, 0.490, 0.827, 0.988); /* #7DD3FC */
     cairo_move_to(cr, 36, 49);
     cairo_show_text(cr, "ENSAH • Planning genere sans conflit (Creneaux x Dates)");
 
     char pbuf[32];
     snprintf(pbuf, sizeof(pbuf), "Page %d", num_page);
-    cairo_set_source_rgb(cr, 0.85, 0.90, 0.95);
+    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996);
     cairo_move_to(cr, largeur - 85, 38);
     cairo_show_text(cr, pbuf);
 }
@@ -630,19 +630,19 @@ static void dessiner_entete_pdf(cairo_t *cr, double largeur, int num_page, const
 static void dessiner_entetes_colonnes_edt(cairo_t *cr, double y, double x_cren,
                                           double w_cren, double col_w,
                                           char dates[][MAX_DATE], int d_deb, int d_fin) {
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165);
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_rectangle(cr, x_cren, y, w_cren - 4, 26);
     cairo_fill(cr);
 
     cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.22, 0.74, 0.97);
+    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996);
     cairo_move_to(cr, x_cren + 8, y + 17);
     cairo_show_text(cr, "Creneau \\ Date");
 
     for (int d = d_deb; d < d_fin; d++) {
         double cx = x_cren + w_cren + (d - d_deb) * col_w;
-        cairo_set_source_rgb(cr, 0.008, 0.518, 0.780); /* #0284C7 */
+        cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
         cairo_rectangle(cr, cx, y, col_w - 4, 26);
         cairo_fill(cr);
 
@@ -762,7 +762,7 @@ int examen_exporter_pdf(const Examen *liste, const char *chemin_fichier) {
                     y += 30.0;
                 }
 
-                cairo_set_source_rgb(cr, 0.118, 0.161, 0.231);
+                cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
                 cairo_rectangle(cr, x_cren, y, w_cren - 4, row_h - 4);
                 cairo_fill(cr);
                 cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
@@ -795,7 +795,7 @@ int examen_exporter_pdf(const Examen *liste, const char *chemin_fichier) {
                         cairo_set_line_width(cr, 0.6);
                         cairo_stroke(cr);
 
-                        cairo_set_source_rgb(cr, 0.008, 0.518, 0.780);
+                        cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
                         cairo_rectangle(cr, cx + 4, cy, 3, 28);
                         cairo_fill(cr);
 

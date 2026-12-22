@@ -58,6 +58,7 @@ typedef struct Salle {
 /* ------------------------------------------------------------------ */
 typedef struct Surveillant {
     int  id;
+    char code[MAX_NOM];
     char nom[MAX_NOM];
     char prenom[MAX_NOM];
     char email[MAX_EMAIL];

@@ -53,6 +53,7 @@ static const char *SCHEMA_SQL =
     ");"
     "CREATE TABLE IF NOT EXISTS surveillants ("
     "  id INTEGER PRIMARY KEY AUTOINCREMENT,"
+    "  code TEXT NOT NULL DEFAULT '',"
     "  nom TEXT NOT NULL,"
     "  prenom TEXT NOT NULL,"
     "  email TEXT NOT NULL DEFAULT ''"
@@ -109,8 +110,10 @@ sqlite3 *db_ouvrir(const char *chemin_db) {
         return NULL;
     }
 
-    /* Migration douce si la base existait avant l'ajout de est_fictif */
+    /* Migration douce si la base existait avant l'ajout de est_fictif ou code surveillant */
     sqlite3_exec(db, "ALTER TABLE etudiants ADD COLUMN est_fictif INTEGER NOT NULL DEFAULT 0;",
+                 NULL, NULL, NULL);
+    sqlite3_exec(db, "ALTER TABLE surveillants ADD COLUMN code TEXT NOT NULL DEFAULT '';",
                  NULL, NULL, NULL);
 
     /* Initialiser les 7 filieres ENSAH et leurs listes dediees */

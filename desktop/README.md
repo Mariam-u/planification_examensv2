@@ -42,7 +42,7 @@ planification_examens_desktop/
    ```bash
    pacman -Syu --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-sqlite3 mingw-w64-ucrt-x86_64-pkgconf
    ```
-3. Ajouter `C:\msys64\ucrt64\bin` à la variable système `PATH` de Windows (si ce n'est pas déjà fait) pour pouvoir lancer `examens_app.exe` depuis PowerShell.
+3. Ajouter `C:\msys64\ucrt64\bin` à la variable système `PATH` de Windows (si ce n'est pas déjà fait) pour pouvoir lancer `Planification_exam.Manar.Mariam.exe` depuis PowerShell.
 
 ---
 
@@ -50,15 +50,15 @@ planification_examens_desktop/
 
 ### Depuis PowerShell
 ```powershell
-cd "C:\Users\hp\.gemini\antigravity\scratch\planification_examens_desktop"
-.\build\examens_app.exe
+cd "C:\Users\hp\.gemini\antigravity\scratch\planification_examens\desktop"
+.\build\Planification_exam.Manar.Mariam.exe
 ```
 
 Pour recompiler manuellement avec `gcc` :
 ```powershell
 $cflags = (pkg-config --cflags gtk4 sqlite3) -split '\s+' | Where-Object { $_ -ne '' }
 $libs   = (pkg-config --libs gtk4 sqlite3) -split '\s+' | Where-Object { $_ -ne '' }
-gcc -Wall -Wextra -std=c99 -Iinclude @cflags src/*.c -o build/examens_app.exe @libs -mwindows
+gcc -Wall -Wextra -std=c99 -Iinclude @cflags src/*.c -o build/Planification_exam.Manar.Mariam.exe @libs -mwindows
 ```
 
 ### Lancer les tests métier (SQLite, détection des 4 conflits, exports)

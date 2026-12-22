@@ -6,7 +6,7 @@ LIBS    = $(shell $(PKG_CFG) --libs gtk4 sqlite3 cairo) -mwindows
 
 SRCDIR  = src
 BLDDIR  = build
-TARGET  = $(BLDDIR)/examens_app.exe
+TARGET  = $(BLDDIR)/Planification_exam.Manar.Mariam.exe
 SRCS    := $(wildcard $(SRCDIR)/*.c)
 
 .PHONY: all clean test

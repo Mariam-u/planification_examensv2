@@ -5,6 +5,12 @@
 #include <sqlite3.h>
 #include "structures.h"
 
+/* Normalise un CNE (supprime les espaces, met la lettre initiale en majuscule). */
+void etudiant_normaliser_cne(char *cne);
+
+/* Verifie le format CNE attendu : 1 lettre majuscule suivie de 7 ou 8 chiffres (ex: M1234567). */
+int etudiant_cne_est_valide(const char *cne);
+
 /* Ajoute un étudiant en base ; retourne le nouvel ID (> 0) ou -1 si erreur
  * (ex: CNE déjà existant ou champs invalides). */
 int etudiant_ajouter(sqlite3 *db, const Etudiant *e, char *err, size_t err_len);

@@ -31,8 +31,7 @@ void auth_initialiser(sqlite3 *db);
  * etudiants qui n'en possède pas encore (username = CNE, mot de passe initial = CNE). */
 void auth_synchroniser_etudiants(sqlite3 *db);
 
-/* Synchronise les comptes surveillants et crée le compte de démonstration
- * (surv1 / surv123) s'il n'existe aucun compte surveillant en base. */
+/* Synchronise les comptes surveillants (username = nom.prenom, mot de passe initial = surv123). */
 void auth_synchroniser_surveillants(sqlite3 *db);
 
 /* Vérifie username + password.

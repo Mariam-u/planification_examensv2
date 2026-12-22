@@ -700,7 +700,7 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     int rows      = (cap + cols - 1) / cols;
     int demi_cols = cols / 2;
 
-    /* 1. Tableau / Estrade en haut (#CCFBF1 / #CBD5E1) */
+    /* 1. Tableau / Estrade en haut (#DBEAFE / #CBD5E1) */
     double pad_x    = 44.0;
     double estrade_w = w - 2.0 * pad_x;
     if (estrade_w > 460.0) estrade_w = 460.0;
@@ -709,7 +709,7 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double estrade_h = 34.0;
 
     cairo_rounded_rect(cr, estrade_x, estrade_y, estrade_w, estrade_h, 10.0);
-    cairo_set_source_rgb(cr, 0.800, 0.984, 0.945); /* #CCFBF1 */
+    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
     cairo_fill_preserve(cr);
     cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
     cairo_set_line_width(cr, 1.4);
@@ -717,7 +717,7 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 11.5);
-    cairo_set_source_rgb(cr, 0.059, 0.463, 0.431); /* #0F766E */
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_text_extents_t te;
     const char *lbl_est = "TABLEAU  /  ESTRADE";
     cairo_text_extents(cr, lbl_est, &te);
@@ -778,16 +778,16 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
             int est_moi = (num == ma_place);
 
             if (est_moi) {
-                /* Halo menthe clair autour de la place attribuée */
+                /* Halo bleu glacier autour de la place attribuée */
                 cairo_rounded_rect(cr, x - 3.0, y - 3.0, cell_w + 6.0, cell_h + 6.0, 9.0);
-                cairo_set_source_rgb(cr, 0.800, 0.984, 0.945); /* #CCFBF1 */
+                cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
                 cairo_fill(cr);
 
-                /* Place de l'étudiant connecté : #0D9488 + contour épais #0F766E */
+                /* Place de l'étudiant connecté : #1B4F9C + contour épais #0B2545 */
                 cairo_rounded_rect(cr, x, y, cell_w, cell_h, 7.0);
-                cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+                cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
                 cairo_fill_preserve(cr);
-                cairo_set_source_rgb(cr, 0.059, 0.463, 0.431); /* #0F766E */
+                cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
                 cairo_set_line_width(cr, 2.2);
                 cairo_stroke(cr);
             } else {
@@ -819,9 +819,9 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double lx    = 28.0;
 
     cairo_rounded_rect(cr, lx, leg_y, 16.0, 14.0, 4.0);
-    cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.059, 0.463, 0.431); /* #0F766E */
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_set_line_width(cr, 1.5);
     cairo_stroke(cr);
 
@@ -963,8 +963,8 @@ static int exporter_planning_ics(EspaceEtudiantUI *st_ui, const char *chemin) {
 }
 
 static void pdf_dessiner_entete(cairo_t *cr, double W, int page, const char *date_gen) {
-    /* Bandeau supérieur émeraude (#0D9488) */
-    cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+    /* Bandeau supérieur ENSAH Bleu Marine (#0B2545) */
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_rectangle(cr, 0, 0, W, 68.0);
     cairo_fill(cr);
 
@@ -976,7 +976,7 @@ static void pdf_dessiner_entete(cairo_t *cr, double W, int page, const char *dat
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.800, 0.984, 0.945); /* #CCFBF1 */
+    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
     cairo_move_to(cr, 36.0, 50.0);
     cairo_show_text(cr, "Ecole Nationale des Sciences Appliquees d'Al Hoceima • Document officiel");
 
@@ -1004,7 +1004,7 @@ static void pdf_dessiner_entete(cairo_t *cr, double W, int page, const char *dat
 static void pdf_dessiner_entete_tableau(cairo_t *cr, double y, double W) {
     double x = 36.0;
     double tw = W - 72.0;
-    cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
     cairo_rectangle(cr, x, y, tw, 24.0);
     cairo_fill(cr);
 
@@ -1059,7 +1059,7 @@ static int exporter_convocation_pdf(EspaceEtudiantUI *st_ui, const char *chemin)
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 10.5);
-    cairo_set_source_rgb(cr, 0.059, 0.463, 0.431); /* #0F766E */
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_move_to(cr, 50.0, box_y + 20.0);
     cairo_show_text(cr, "IDENTITE DU CANDIDAT");
 
@@ -1133,7 +1133,7 @@ static int exporter_convocation_pdf(EspaceEtudiantUI *st_ui, const char *chemin)
             cairo_move_to(cr, COL_X[2], y + 15.0); cairo_show_text(cr, mod_t);
             cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
             cairo_move_to(cr, COL_X[3], y + 15.0); cairo_show_text(cr, sal_t);
-            cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+            cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
             cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
             cairo_move_to(cr, COL_X[4], y + 15.0); cairo_show_text(cr, pl_t);
 
@@ -1152,15 +1152,15 @@ static int exporter_convocation_pdf(EspaceEtudiantUI *st_ui, const char *chemin)
     }
 
     cairo_rounded_rect(cr, 36.0, y, W - 72.0, 52.0, 8.0);
-    cairo_set_source_rgb(cr, 0.800, 0.984, 0.945); /* #CCFBF1 */
+    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
     cairo_set_line_width(cr, 1.0);
     cairo_stroke(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 9.2);
-    cairo_set_source_rgb(cr, 0.059, 0.463, 0.431); /* #0F766E */
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_move_to(cr, 48.0, y + 19.0);
     cairo_show_text(cr, "Consignes aux candidats :");
 

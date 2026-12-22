@@ -1,5 +1,5 @@
 /* espace_surveillant.c — Espace Surveillant complet (C99, GTK4, Cairo, SQLite3).
- * Palette Émeraude & Ardoise : #F1F5F9, #FFFFFF, #CBD5E1, #0D9488, #0F766E, #CCFBF1, #0F172A, #475569. */
+ * Palette ENSAH Officielle : #F4F7FB, #FFFFFF, #CBD5E1, #1B4F9C, #0B2545, #DBEAFE, #0F172A, #475569. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -566,7 +566,7 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     int rows      = (cap + cols - 1) / cols;
     int demi_cols = cols / 2;
 
-    /* Tableau / Estrade (#CCFBF1 / #CBD5E1) */
+    /* Tableau / Estrade (#DBEAFE / #CBD5E1) */
     double pad_x     = 44.0;
     double estrade_w = w - 2.0 * pad_x;
     if (estrade_w > 460.0) estrade_w = 460.0;
@@ -575,7 +575,7 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double estrade_h = 34.0;
 
     sv_cairo_rounded_rect(cr, estrade_x, estrade_y, estrade_w, estrade_h, 10.0);
-    cairo_set_source_rgb(cr, 0.800, 0.984, 0.945); /* #CCFBF1 */
+    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
     cairo_fill_preserve(cr);
     cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
     cairo_set_line_width(cr, 1.4);
@@ -583,7 +583,7 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 11.5);
-    cairo_set_source_rgb(cr, 0.059, 0.463, 0.431); /* #0F766E */
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_text_extents_t te;
     const char *lbl_est = "BUREAU SURVEILLANT  /  ESTRADE";
     cairo_text_extents(cr, lbl_est, &te);
@@ -631,9 +631,9 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
 
             sv_cairo_rounded_rect(cr, x, y, cell_w, cell_h, 7.0);
             if (occ) {
-                cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+                cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
                 cairo_fill_preserve(cr);
-                cairo_set_source_rgb(cr, 0.059, 0.463, 0.431); /* #0F766E */
+                cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
                 cairo_set_line_width(cr, 1.4);
                 cairo_stroke(cr);
             } else {
@@ -663,7 +663,7 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double lx    = 28.0;
 
     sv_cairo_rounded_rect(cr, lx, leg_y, 16.0, 14.0, 4.0);
-    cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
     cairo_fill(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
@@ -695,7 +695,7 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
 /* ------------------------------------------------------------------ */
 
 static void sv_pdf_entete(cairo_t *cr, double W, int page, const char *date_gen) {
-    cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_rectangle(cr, 0, 0, W, 68.0);
     cairo_fill(cr);
 
@@ -707,7 +707,7 @@ static void sv_pdf_entete(cairo_t *cr, double W, int page, const char *date_gen)
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.800, 0.984, 0.945); /* #CCFBF1 */
+    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
     cairo_move_to(cr, 36.0, 50.0);
     cairo_show_text(cr, "Feuille d'emargement officielle et rapport d'incidents de salle");
 
@@ -732,7 +732,7 @@ static void sv_pdf_entete(cairo_t *cr, double W, int page, const char *date_gen)
 }
 
 static void sv_pdf_entete_etudiants(cairo_t *cr, double y, double W) {
-    cairo_set_source_rgb(cr, 0.051, 0.580, 0.533); /* #0D9488 */
+    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
     cairo_rectangle(cr, 36.0, y, W - 72.0, 22.0);
     cairo_fill(cr);
 
@@ -793,7 +793,7 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 10.0);
-    cairo_set_source_rgb(cr, 0.059, 0.463, 0.431); /* #0F766E */
+    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
     cairo_move_to(cr, 50.0, by + 20.0);
     cairo_show_text(cr, "INFORMATIONS DE LA SEANCE DE SURVEILLANCE");
 
@@ -801,9 +801,11 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
     cairo_set_font_size(cr, 9.5);
     cairo_set_source_rgb(cr, 0.059, 0.090, 0.165);
 
-    char l1[200], l2[200], l3[200], l4[200];
-    snprintf(l1, sizeof(l1), "Surveillant : %s %s (%s)",
-             sv_ui->prenom_surv, sv_ui->nom_surv, sv_ui->email_surv);
+    char l1[260], l2[200], l3[200], l4[200];
+    snprintf(l1, sizeof(l1), "Surveillant : %s %s  [%s]  (%s)",
+             sv_ui->prenom_surv, sv_ui->nom_surv,
+             sv_ui->user.username[0] ? sv_ui->user.username : "-",
+             sv_ui->email_surv);
     snprintf(l2, sizeof(l2), "Module : %s (%s Niveau %d)",
              sc->nom_module, sc->filiere, sc->niveau);
     snprintf(l3, sizeof(l3), "Date : %s   |   Horaire : %s - %s   |   Salle : %s (%d places)",
@@ -815,7 +817,7 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
     cairo_move_to(cr, 50.0, by + 57.0); cairo_show_text(cr, l2);
     cairo_move_to(cr, 50.0, by + 74.0); cairo_show_text(cr, l3);
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
-    cairo_set_source_rgb(cr, 0.051, 0.580, 0.533);
+    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
     cairo_move_to(cr, 50.0, by + 92.0); cairo_show_text(cr, l4);
 
     /* Liste nominative des étudiants pointés */
@@ -864,7 +866,7 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
         cairo_move_to(cr, CX[3], y + 13.5); cairo_show_text(cr, fil);
 
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
-        if (a->present) cairo_set_source_rgb(cr, 0.051, 0.580, 0.533);
+        if (a->present) cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
         else            cairo_set_source_rgb(cr, 0.784, 0.294, 0.294);
         cairo_move_to(cr, CX[4], y + 13.5);
         cairo_show_text(cr, a->present ? "Present" : "Absent");
@@ -891,15 +893,15 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
 
     if (nb_inc == 0) {
         sv_cairo_rounded_rect(cr, 36.0, y, W - 72.0, 28.0, 6.0);
-        cairo_set_source_rgb(cr, 0.800, 0.984, 0.945); /* #CCFBF1 */
+        cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
         cairo_fill_preserve(cr);
-        cairo_set_source_rgb(cr, 0.051, 0.580, 0.533);
+        cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
         cairo_set_line_width(cr, 0.8);
         cairo_stroke(cr);
 
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 9.0);
-        cairo_set_source_rgb(cr, 0.059, 0.463, 0.431);
+        cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
         cairo_move_to(cr, 48.0, y + 17.5);
         cairo_show_text(cr, "Aucun incident signale. Deroulement normal de l'epreuve.");
         y += 38.0;
@@ -1366,13 +1368,16 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
 
     gtk_label_set_text(GTK_LABEL(sv_ui->sb_avatar_lbl), init);
     gtk_label_set_text(GTK_LABEL(sv_ui->sb_nom_lbl),    nom_complet);
-    gtk_label_set_text(GTK_LABEL(sv_ui->sb_email_lbl),  sv_ui->email_surv);
+    gtk_label_set_text(GTK_LABEL(sv_ui->sb_email_lbl),
+                       sv_ui->user.username[0] ? sv_ui->user.username : sv_ui->email_surv);
     gtk_label_set_text(GTK_LABEL(sv_ui->sb_count_lbl),  cnt_s);
 
     if (sv_ui->topbar_sub_lbl) {
         char tb[280];
-        snprintf(tb, sizeof(tb), "%s  •  %s  •  %s",
-                 nom_complet, sv_ui->email_surv, cnt_s);
+        snprintf(tb, sizeof(tb), "%s  (%s)  •  %s",
+                 nom_complet,
+                 sv_ui->user.username[0] ? sv_ui->user.username : sv_ui->email_surv,
+                 cnt_s);
         gtk_label_set_text(GTK_LABEL(sv_ui->topbar_sub_lbl), tb);
     }
 
@@ -1770,7 +1775,7 @@ static GtkWidget *creer_onglet_surv_incidents(EspaceSurveillantUI *sv_ui) {
     GtkWidget *lc = gtk_label_new("CNE etudiant concerne (optionnel)");
     gtk_widget_add_css_class(lc, "field-label"); gtk_widget_set_halign(lc, GTK_ALIGN_START);
     sv_ui->inc_cne_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(sv_ui->inc_cne_entry), "ex: ENSAH-GI-001");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(sv_ui->inc_cne_entry), "ex: M1234567");
 
     GtkWidget *lo = gtk_label_new("Observation");
     gtk_widget_add_css_class(lo, "field-label"); gtk_widget_set_halign(lo, GTK_ALIGN_START);

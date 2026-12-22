@@ -25,6 +25,7 @@ static const DefFiliere FILIERES_ENSAH[NB_FILIERES_ENSAH] = {
 /* Données fictives réalistes et distinctes pour chaque filière (5 étudiants / filière) */
 typedef struct EtudiantSeed {
     const char *filiere;
+    const char *ancien_cne;
     const char *numero;
     const char *nom;
     const char *prenom;
@@ -33,47 +34,47 @@ typedef struct EtudiantSeed {
 
 static const EtudiantSeed SEEDS_FILIERES[] = {
     /* GI — Génie Informatique */
-    { "GI",   "ENSAH-GI-001",   "Berrada",   "Yassine",  1 },
-    { "GI",   "ENSAH-GI-002",   "El Amrani", "Salma",    1 },
-    { "GI",   "ENSAH-GI-003",   "Kettani",   "Othmane",  2 },
-    { "GI",   "ENSAH-GI-004",   "Moussaoui", "Hajar",    2 },
-    { "GI",   "ENSAH-GI-005",   "Zemmouri",  "Ayoub",    3 },
+    { "GI",   "ENSAH-GI-001",   "G1300101", "Berrada",    "Yassine",  1 },
+    { "GI",   "ENSAH-GI-002",   "G1300102", "El Amrani",  "Salma",    1 },
+    { "GI",   "ENSAH-GI-003",   "G1300103", "Kettani",    "Othmane",  2 },
+    { "GI",   "ENSAH-GI-004",   "G1300104", "Moussaoui",  "Hajar",    2 },
+    { "GI",   "ENSAH-GI-005",   "G1300105", "Zemmouri",   "Ayoub",    3 },
     /* ID — Ingénierie des Données */
-    { "ID",   "ENSAH-ID-001",   "Bencheikh", "Imane",    1 },
-    { "ID",   "ENSAH-ID-002",   "Chakir",    "Hamza",    1 },
-    { "ID",   "ENSAH-ID-003",   "El Fadili", "Kenza",    2 },
-    { "ID",   "ENSAH-ID-004",   "Lahlou",    "Anas",     2 },
-    { "ID",   "ENSAH-ID-005",   "Sefrioui",  "Meriem",   3 },
+    { "ID",   "ENSAH-ID-001",   "D1300201", "Bencheikh",  "Imane",    1 },
+    { "ID",   "ENSAH-ID-002",   "D1300202", "Chakir",     "Hamza",    1 },
+    { "ID",   "ENSAH-ID-003",   "D1300203", "El Fadili",  "Kenza",    2 },
+    { "ID",   "ENSAH-ID-004",   "D1300204", "Lahlou",     "Anas",     2 },
+    { "ID",   "ENSAH-ID-005",   "D1300205", "Sefrioui",   "Meriem",   3 },
     /* TDIA — Transformation Digitale et Intelligence Artificielle */
-    { "TDIA", "ENSAH-TDIA-001", "Ait Ali",   "Nabil",    1 },
-    { "TDIA", "ENSAH-TDIA-002", "Belkadi",   "Yasmine",  1 },
-    { "TDIA", "ENSAH-TDIA-003", "El Haddad", "Soufiane", 2 },
-    { "TDIA", "ENSAH-TDIA-004", "Kabbaj",    "Ghita",    2 },
-    { "TDIA", "ENSAH-TDIA-005", "Tounsi",    "Walid",    3 },
+    { "TDIA", "ENSAH-TDIA-001", "T1300301", "Ait Ali",    "Nabil",    1 },
+    { "TDIA", "ENSAH-TDIA-002", "T1300302", "Belkadi",    "Yasmine",  1 },
+    { "TDIA", "ENSAH-TDIA-003", "T1300303", "El Haddad",  "Soufiane", 2 },
+    { "TDIA", "ENSAH-TDIA-004", "T1300304", "Kabbaj",     "Ghita",    2 },
+    { "TDIA", "ENSAH-TDIA-005", "T1300305", "Tounsi",     "Walid",    3 },
     /* GC — Génie Civil */
-    { "GC",   "ENSAH-GC-001",   "Bennouna",  "Reda",     1 },
-    { "GC",   "ENSAH-GC-002",   "El Idrissi","Asmae",    1 },
-    { "GC",   "ENSAH-GC-003",   "Haddou",    "Zakaria",  2 },
-    { "GC",   "ENSAH-GC-004",   "Mansouri",  "Chaimae",  2 },
-    { "GC",   "ENSAH-GC-005",   "Rifi",      "Marouane", 3 },
+    { "GC",   "ENSAH-GC-001",   "C1300401", "Bennouna",   "Reda",     1 },
+    { "GC",   "ENSAH-GC-002",   "C1300402", "El Idrissi", "Asmae",    1 },
+    { "GC",   "ENSAH-GC-003",   "C1300403", "Haddou",     "Zakaria",  2 },
+    { "GC",   "ENSAH-GC-004",   "C1300404", "Mansouri",   "Chaimae",  2 },
+    { "GC",   "ENSAH-GC-005",   "C1300405", "Rifi",       "Marouane", 3 },
     /* GEER — Génie Énergétique et Énergies Renouvelables */
-    { "GEER", "ENSAH-GEER-001", "Amraoui",   "Ilyas",    1 },
-    { "GEER", "ENSAH-GEER-002", "Bouali",    "Kawtar",   1 },
-    { "GEER", "ENSAH-GEER-003", "El Khattabi","Adil",    2 },
-    { "GEER", "ENSAH-GEER-004", "Naim",      "Siham",    2 },
-    { "GEER", "ENSAH-GEER-005", "Zouhair",   "Mourad",   3 },
+    { "GEER", "ENSAH-GEER-001", "E1300501", "Amraoui",    "Ilyas",    1 },
+    { "GEER", "ENSAH-GEER-002", "E1300502", "Bouali",     "Kawtar",   1 },
+    { "GEER", "ENSAH-GEER-003", "E1300503", "El Khattabi","Adil",     2 },
+    { "GEER", "ENSAH-GEER-004", "E1300504", "Naim",       "Siham",    2 },
+    { "GEER", "ENSAH-GEER-005", "E1300505", "Zouhair",    "Mourad",   3 },
     /* GEE — Génie de l'Eau et de l'Environnement */
-    { "GEE",  "ENSAH-GEE-001",  "Azizi",     "Noura",    1 },
-    { "GEE",  "ENSAH-GEE-002",  "Bakkali",   "Ismail",   1 },
-    { "GEE",  "ENSAH-GEE-003",  "El Ghazali","Loubna",   2 },
-    { "GEE",  "ENSAH-GEE-004",  "Jabri",     "Taha",     2 },
-    { "GEE",  "ENSAH-GEE-005",  "Sabiri",    "Wissal",   3 },
+    { "GEE",  "ENSAH-GEE-001",  "H1300601", "Azizi",      "Noura",    1 },
+    { "GEE",  "ENSAH-GEE-002",  "H1300602", "Bakkali",    "Ismail",   1 },
+    { "GEE",  "ENSAH-GEE-003",  "H1300603", "El Ghazali", "Loubna",   2 },
+    { "GEE",  "ENSAH-GEE-004",  "H1300604", "Jabri",      "Taha",     2 },
+    { "GEE",  "ENSAH-GEE-005",  "H1300605", "Sabiri",     "Wissal",   3 },
     /* GM — Génie Mécanique */
-    { "GM",   "ENSAH-GM-001",   "Abdelkrim", "Saad",     1 },
-    { "GM",   "ENSAH-GM-002",   "Boutaleb",  "Hind",     1 },
-    { "GM",   "ENSAH-GM-003",   "El Ouali",  "Yassir",   2 },
-    { "GM",   "ENSAH-GM-004",   "Kamal",     "Dounia",   2 },
-    { "GM",   "ENSAH-GM-005",   "Ouali",     "Brahim",   3 }
+    { "GM",   "ENSAH-GM-001",   "M1300701", "Abdelkrim",  "Saad",     1 },
+    { "GM",   "ENSAH-GM-002",   "M1300702", "Boutaleb",   "Hind",     1 },
+    { "GM",   "ENSAH-GM-003",   "M1300703", "El Ouali",   "Yassir",   2 },
+    { "GM",   "ENSAH-GM-004",   "M1300704", "Kamal",      "Dounia",   2 },
+    { "GM",   "ENSAH-GM-005",   "M1300705", "Ouali",      "Brahim",   3 }
 };
 
 /* 4 modules réalistes pour chacune des 7 filières ENSAH */
@@ -157,8 +158,30 @@ void filiere_initialiser_ensah(sqlite3 *db) {
         }
     }
 
-    /* Pour chaque filière, si elle n'a encore aucun étudiant, créer sa propre liste initiale */
+    /* Migration douce : convertir les anciens CNE ENSAH-<FIL>-NNN au format Lettre + 7 chiffres */
     int nb_seeds = (int)(sizeof(SEEDS_FILIERES) / sizeof(SEEDS_FILIERES[0]));
+    for (int j = 0; j < nb_seeds; j++) {
+        sqlite3_stmt *mig = NULL;
+        if (sqlite3_prepare_v2(db,
+                "UPDATE OR IGNORE etudiants SET cne = ? WHERE cne = ?;",
+                -1, &mig, NULL) == SQLITE_OK) {
+            sqlite3_bind_text(mig, 1, SEEDS_FILIERES[j].numero,     -1, SQLITE_STATIC);
+            sqlite3_bind_text(mig, 2, SEEDS_FILIERES[j].ancien_cne, -1, SQLITE_STATIC);
+            sqlite3_step(mig);
+            sqlite3_finalize(mig);
+        }
+        sqlite3_stmt *inc = NULL;
+        if (sqlite3_prepare_v2(db,
+                "UPDATE incidents_examen SET cne_etudiant = ? WHERE cne_etudiant = ?;",
+                -1, &inc, NULL) == SQLITE_OK) {
+            sqlite3_bind_text(inc, 1, SEEDS_FILIERES[j].numero,     -1, SQLITE_STATIC);
+            sqlite3_bind_text(inc, 2, SEEDS_FILIERES[j].ancien_cne, -1, SQLITE_STATIC);
+            sqlite3_step(inc);
+            sqlite3_finalize(inc);
+        }
+    }
+
+    /* Pour chaque filière, si elle n'a encore aucun étudiant, créer sa propre liste initiale */
     for (int i = 0; i < NB_FILIERES_ENSAH; i++) {
         int nb = 0;
         sqlite3_stmt *st = NULL;

@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "auth.h"
+#include "surveillant.h"
 
 /* ------------------------------------------------------------------ */
 /*  Implémentation compacte SHA-256 (RFC 6234, C99 pur)               */
@@ -129,6 +130,46 @@ static void copier_str(char *dst, const char *src, size_t max) {
 void auth_synchroniser_etudiants(sqlite3 *db) {
     if (db == NULL) return;
 
+    /* 1. Migrer d'eventuels anciens comptes ENSAH-* vers le nouveau CNE (Lettre + chiffres) */
+    const char *sql_mig =
+        "SELECT u.id, e.cne, e.nom, e.prenom "
+        "FROM utilisateurs u "
+        "JOIN etudiants e ON e.id = u.id_etudiant "
+        "WHERE u.role = 'etudiant' AND u.username LIKE 'ENSAH-%' AND u.username != e.cne;";
+    sqlite3_stmt *mst = NULL;
+    if (sqlite3_prepare_v2(db, sql_mig, -1, &mst, NULL) == SQLITE_OK) {
+        while (sqlite3_step(mst) == SQLITE_ROW) {
+            int id_u           = sqlite3_column_int(mst, 0);
+            const char *cne    = (const char *)sqlite3_column_text(mst, 1);
+            const char *nom    = (const char *)sqlite3_column_text(mst, 2);
+            const char *prenom = (const char *)sqlite3_column_text(mst, 3);
+            if (cne == NULL || cne[0] == '\0') continue;
+
+            char nom_aff[80];
+            snprintf(nom_aff, sizeof(nom_aff), "%s %s",
+                     prenom ? prenom : "", nom ? nom : "");
+            const char *mdp_init = (strlen(cne) >= 4) ? cne : "etudiant123";
+            char hash[65];
+            hacher_mot_de_passe(mdp_init, hash);
+
+            sqlite3_stmt *upd = NULL;
+            if (sqlite3_prepare_v2(db,
+                    "UPDATE OR IGNORE utilisateurs "
+                    "SET username = ?, password_hash = ?, nom_affiche = ? "
+                    "WHERE id = ?;",
+                    -1, &upd, NULL) == SQLITE_OK) {
+                sqlite3_bind_text(upd, 1, cne,     -1, SQLITE_TRANSIENT);
+                sqlite3_bind_text(upd, 2, hash,    -1, SQLITE_TRANSIENT);
+                sqlite3_bind_text(upd, 3, nom_aff, -1, SQLITE_TRANSIENT);
+                sqlite3_bind_int (upd, 4, id_u);
+                sqlite3_step(upd);
+                sqlite3_finalize(upd);
+            }
+        }
+        sqlite3_finalize(mst);
+    }
+
+    /* 2. Creer un compte pour chaque etudiant qui n'en possede pas encore */
     const char *sql_sel =
         "SELECT e.id, e.cne, e.nom, e.prenom "
         "FROM etudiants e "
@@ -170,61 +211,95 @@ void auth_synchroniser_etudiants(sqlite3 *db) {
     sqlite3_finalize(st);
 }
 
+static int auth_code_surv_pris(sqlite3 *db, const char *code, int ignorer_surv_id) {
+    sqlite3_stmt *st = NULL;
+    int pris = 0;
+    if (sqlite3_prepare_v2(db,
+            "SELECT id FROM surveillants WHERE LOWER(code) = LOWER(?) AND id != ?;",
+            -1, &st, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(st, 1, code, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int (st, 2, ignorer_surv_id);
+        if (sqlite3_step(st) == SQLITE_ROW) pris = 1;
+        sqlite3_finalize(st);
+    }
+    return pris;
+}
+
 void auth_synchroniser_surveillants(sqlite3 *db) {
     if (db == NULL) return;
 
-    /* 1. Vérifier s'il existe déjà au moins un compte surveillant */
-    int nb_comptes = 0;
-    sqlite3_stmt *cnt_st = NULL;
+    /* 1. S'assurer que chaque surveillant possede son code unique nom.prenom dans surveillants.code */
+    sqlite3_stmt *sc_st = NULL;
     if (sqlite3_prepare_v2(db,
-            "SELECT COUNT(*) FROM utilisateurs WHERE role = 'surveillant';",
-            -1, &cnt_st, NULL) == SQLITE_OK) {
-        if (sqlite3_step(cnt_st) == SQLITE_ROW) nb_comptes = sqlite3_column_int(cnt_st, 0);
-        sqlite3_finalize(cnt_st);
-    }
+            "SELECT id, COALESCE(code, ''), nom, prenom FROM surveillants ORDER BY id ASC;",
+            -1, &sc_st, NULL) == SQLITE_OK) {
+        while (sqlite3_step(sc_st) == SQLITE_ROW) {
+            int id_surv        = sqlite3_column_int(sc_st, 0);
+            const char *c_cur  = (const char *)sqlite3_column_text(sc_st, 1);
+            const char *nom    = (const char *)sqlite3_column_text(sc_st, 2);
+            const char *prenom = (const char *)sqlite3_column_text(sc_st, 3);
+            if (c_cur != NULL && c_cur[0] != '\0') continue;
 
-    /* S'il n'existe aucun compte surveillant, créer le compte de démonstration surv1 / surv123
-     * lié en priorité au surveillant ayant le plus d'examens affectés. */
-    if (nb_comptes == 0) {
-        int id_surv_demo = 0;
-        char nom_demo[80] = "Surveillant ENSAH";
-        sqlite3_stmt *best_st = NULL;
-        if (sqlite3_prepare_v2(db,
-                "SELECT s.id, s.prenom, s.nom FROM surveillants s "
-                "ORDER BY (SELECT COUNT(*) FROM examen_surveillants es WHERE es.id_surveillant = s.id) DESC, "
-                "         s.id ASC LIMIT 1;",
-                -1, &best_st, NULL) == SQLITE_OK) {
-            if (sqlite3_step(best_st) == SQLITE_ROW) {
-                id_surv_demo = sqlite3_column_int(best_st, 0);
-                const char *pr = (const char *)sqlite3_column_text(best_st, 1);
-                const char *nm = (const char *)sqlite3_column_text(best_st, 2);
-                snprintf(nom_demo, sizeof(nom_demo), "%s %s",
-                         pr ? pr : "", nm ? nm : "");
+            char base[50], code_u[50];
+            surveillant_generer_code(nom, prenom, base, sizeof(base));
+            copier_str(code_u, base, sizeof(code_u));
+            int suf = 2;
+            while (auth_code_surv_pris(db, code_u, id_surv) && suf < 1000) {
+                snprintf(code_u, sizeof(code_u), "%.44s%d", base, suf);
+                suf++;
             }
-            sqlite3_finalize(best_st);
-        }
 
-        if (id_surv_demo > 0) {
-            char hash[65];
-            hacher_mot_de_passe("surv123", hash);
-            sqlite3_stmt *ins = NULL;
+            sqlite3_stmt *upd = NULL;
             if (sqlite3_prepare_v2(db,
-                    "INSERT OR IGNORE INTO utilisateurs "
-                    "(username, password_hash, role, nom_affiche, id_surveillant) "
-                    "VALUES ('surv1', ?, 'surveillant', ?, ?);",
-                    -1, &ins, NULL) == SQLITE_OK) {
-                sqlite3_bind_text(ins, 1, hash, -1, SQLITE_TRANSIENT);
-                sqlite3_bind_text(ins, 2, nom_demo, -1, SQLITE_TRANSIENT);
-                sqlite3_bind_int (ins, 3, id_surv_demo);
-                sqlite3_step(ins);
-                sqlite3_finalize(ins);
+                    "UPDATE surveillants SET code = ? WHERE id = ?;",
+                    -1, &upd, NULL) == SQLITE_OK) {
+                sqlite3_bind_text(upd, 1, code_u, -1, SQLITE_TRANSIENT);
+                sqlite3_bind_int (upd, 2, id_surv);
+                sqlite3_step(upd);
+                sqlite3_finalize(upd);
             }
         }
+        sqlite3_finalize(sc_st);
     }
 
-    /* 2. Provisionner un compte par email pour chaque surveillant qui n'en a pas encore */
+    /* 2. Migrer les anciens identifiants ('surv1', 'survN', ou email) vers nom.prenom */
+    sqlite3_stmt *mig_st = NULL;
+    if (sqlite3_prepare_v2(db,
+            "SELECT u.id, s.code, s.nom, s.prenom "
+            "FROM utilisateurs u "
+            "JOIN surveillants s ON s.id = u.id_surveillant "
+            "WHERE u.role = 'surveillant' "
+            "  AND s.code != '' "
+            "  AND LOWER(u.username) != LOWER(s.code);",
+            -1, &mig_st, NULL) == SQLITE_OK) {
+        while (sqlite3_step(mig_st) == SQLITE_ROW) {
+            int id_u           = sqlite3_column_int(mig_st, 0);
+            const char *code   = (const char *)sqlite3_column_text(mig_st, 1);
+            const char *nom    = (const char *)sqlite3_column_text(mig_st, 2);
+            const char *prenom = (const char *)sqlite3_column_text(mig_st, 3);
+            if (code == NULL || code[0] == '\0') continue;
+
+            char nom_aff[80];
+            snprintf(nom_aff, sizeof(nom_aff), "%s %s",
+                     prenom ? prenom : "", nom ? nom : "");
+
+            sqlite3_stmt *upd = NULL;
+            if (sqlite3_prepare_v2(db,
+                    "UPDATE OR IGNORE utilisateurs SET username = ?, nom_affiche = ? WHERE id = ?;",
+                    -1, &upd, NULL) == SQLITE_OK) {
+                sqlite3_bind_text(upd, 1, code,    -1, SQLITE_TRANSIENT);
+                sqlite3_bind_text(upd, 2, nom_aff, -1, SQLITE_TRANSIENT);
+                sqlite3_bind_int (upd, 3, id_u);
+                sqlite3_step(upd);
+                sqlite3_finalize(upd);
+            }
+        }
+        sqlite3_finalize(mig_st);
+    }
+
+    /* 3. Provisionner un compte (username = code nom.prenom, mdp = surv123) pour les nouveaux */
     const char *sql_sel =
-        "SELECT s.id, s.nom, s.prenom, s.email "
+        "SELECT s.id, COALESCE(s.code, ''), s.nom, s.prenom "
         "FROM surveillants s "
         "WHERE NOT EXISTS ("
         "  SELECT 1 FROM utilisateurs u WHERE u.id_surveillant = s.id"
@@ -237,15 +312,15 @@ void auth_synchroniser_surveillants(sqlite3 *db) {
 
     while (sqlite3_step(st) == SQLITE_ROW) {
         int id_surv        = sqlite3_column_int(st, 0);
-        const char *nom    = (const char *)sqlite3_column_text(st, 1);
-        const char *prenom = (const char *)sqlite3_column_text(st, 2);
-        const char *email  = (const char *)sqlite3_column_text(st, 3);
+        const char *code   = (const char *)sqlite3_column_text(st, 1);
+        const char *nom    = (const char *)sqlite3_column_text(st, 2);
+        const char *prenom = (const char *)sqlite3_column_text(st, 3);
 
         char uname[50];
-        if (email != NULL && email[0] != '\0') {
-            copier_str(uname, email, sizeof(uname));
+        if (code != NULL && code[0] != '\0') {
+            copier_str(uname, code, sizeof(uname));
         } else {
-            snprintf(uname, sizeof(uname), "surv%d", id_surv);
+            surveillant_generer_code(nom, prenom, uname, sizeof(uname));
         }
 
         char nom_aff[80];
@@ -389,7 +464,11 @@ int auth_connecter(sqlite3 *db, const char *username, const char *password,
         "FROM utilisateurs u "
         "LEFT JOIN surveillants sv ON sv.id = u.id_surveillant "
         "WHERE LOWER(u.username) = LOWER(?) "
-        "   OR (u.role = 'surveillant' AND LOWER(COALESCE(sv.email, '')) = LOWER(?));";
+        "   OR (u.role = 'surveillant' AND ("
+        "       LOWER(COALESCE(sv.code, '')) = LOWER(?) "
+        "    OR LOWER(COALESCE(sv.email, '')) = LOWER(?) "
+        "    OR LOWER(REPLACE(COALESCE(sv.prenom, ''), ' ', '') || '.' || REPLACE(COALESCE(sv.nom, ''), ' ', '')) = LOWER(?)"
+        "   ));";
     sqlite3_stmt *st = NULL;
     if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK) {
         if (err) snprintf(err, err_len, "Erreur SQLite authentification.");
@@ -397,6 +476,8 @@ int auth_connecter(sqlite3 *db, const char *username, const char *password,
     }
     sqlite3_bind_text(st, 1, username, -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 2, username, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, username, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 4, username, -1, SQLITE_TRANSIENT);
 
     int ok = 0;
     while (sqlite3_step(st) == SQLITE_ROW) {
