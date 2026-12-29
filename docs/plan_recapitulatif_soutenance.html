@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plan Récapitulatif &amp; Guide de Soutenance — Planification des Examens ENSAH (C99 / GTK4 / SQLite3)</title>
+  <style>
+    :root {
+      --navy: #0c1f42;
+      --royal: #1d4ed8;
+      --royal-soft: #eff6ff;
+      --sky: #0284c7;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #dbe4f0;
+      --text: #1e293b;
+      --muted: #475569;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --radius: 14px;
+      --shadow: 0 6px 20px rgba(12, 31, 66, 0.07);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    /* Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: linear-gradient(180deg, var(--navy) 0%, #132d5e 100%);
+      color: #fff;
+      padding: 26px 18px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      border-right: 1px solid rgba(255,255,255,0.1);
+    }
+    .brand {
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+    .brand .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: #93c5fd;
+    }
+    .brand h1 {
+      font-size: 17px;
+      margin: 6px 0 4px;
+      line-height: 1.3;
+    }
+    .brand p {
+      margin: 0;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+
+    .nav-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: #93c5fd;
+      margin: 18px 10px 8px;
+      font-weight: 700;
+    }
+    .nav-link {
+      display: block;
+      color: #e2e8f0;
+      text-decoration: none;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      margin-bottom: 4px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-link:hover, .nav-link.active {
+      background: rgba(59, 130, 246, 0.25);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-print {
+      width: 100%;
+      margin-top: 18px;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--royal);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13.5px;
+    }
+    .btn-print:hover { background: #1e40af; }
+
+    /* Main content */
+    .main {
+      padding: 32px 40px 64px;
+      max-width: 1140px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--royal) 65%, var(--sky) 100%);
+      color: #fff;
+      border-radius: 18px;
+      padding: 32px 34px;
+      box-shadow: var(--shadow);
+      margin-bottom: 26px;
+    }
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+    .hero h2 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      line-height: 1.25;
+    }
+    .hero p {
+      margin: 0;
+      color: #e0f2fe;
+      max-width: 820px;
+      font-size: 15.5px;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--royal);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .stat-card .label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .stat-card .val {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-top: 4px;
+    }
+    .stat-card .sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Section cards */
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 26px 28px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+    section h3 {
+      margin: 0 0 6px;
+      font-size: 21px;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--royal-soft);
+      color: var(--royal);
+      font-size: 14px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .section-lead {
+      color: var(--muted);
+      margin: 0 0 18px;
+      font-size: 14.5px;
+    }
+
+    h4 {
+      color: var(--navy);
+      margin: 18px 0 8px;
+      font-size: 16.5px;
+    }
+
+    /* Callouts */
+    .callout {
+      border-left: 4px solid var(--royal);
+      background: var(--royal-soft);
+      padding: 13px 16px;
+      border-radius: 0 10px 10px 0;
+      margin: 14px 0;
+      font-size: 14.5px;
+    }
+    .callout.green { border-color: var(--emerald); background: var(--emerald-soft); }
+    .callout.amber { border-color: var(--amber); background: var(--amber-soft); }
+
+    /* Two-column / Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .mini-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: #f8fafc;
+    }
+    .mini-card h5 {
+      margin: 0 0 6px;
+      color: var(--navy);
+      font-size: 15px;
+    }
+    .mini-card p, .mini-card ul {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--muted);
+    }
+    .mini-card ul { padding-left: 18px; margin-top: 6px; }
+
+    /* Timeline A -> Z */
+    .timeline {
+      position: relative;
+      padding-left: 26px;
+      margin-top: 14px;
+    }
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 8px;
+      top: 6px;
+      bottom: 6px;
+      width: 3px;
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    .step {
+      position: relative;
+      margin-bottom: 18px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fcfdff;
+    }
+    .step::before {
+      content: "";
+      position: absolute;
+      left: -23px;
+      top: 18px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--royal);
+      border: 3px solid #fff;
+      box-shadow: 0 0 0 2px var(--royal);
+    }
+    .step-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .step-title {
+      font-weight: 700;
+      color: var(--navy);
+      font-size: 15.5px;
+    }
+    .commit-pill {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+    .who-pill {
+      font-size: 11.5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: var(--royal-soft);
+      color: var(--royal);
+    }
+    .who-pill.manar { background: var(--emerald-soft); color: var(--emerald); }
+    .who-pill.duo { background: #ede9fe; color: #6d28d9; }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 13.8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      color: var(--navy);
+      font-weight: 700;
+    }
+    tr:hover td { background: #f8fbff; }
+
+    /* Code */
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      background: #eef2ff;
+      color: #1e3a8a;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.9em;
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 10px 0;
+    }
+
+    /* Schema diagram */
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .flow-box {
+      background: var(--royal-soft);
+      border: 1px solid #bfdbfe;
+      color: var(--navy);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13.5px;
+    }
+    .flow-arrow {
+      font-weight: 800;
+      color: var(--royal);
+      font-size: 18px;
+    }
+
+    /* FAQ / Soutenance Accordion */
+    .qa-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .btn-sm {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--navy);
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .btn-sm:hover { background: var(--royal-soft); border-color: #93c5fd; }
+
+    details.qa {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin-bottom: 10px;
+      background: #fafcff;
+    }
+    details.qa summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--navy);
+      font-size: 14.5px;
+    }
+    details.qa .ans {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    /* Checklist */
+    .check-list {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+    }
+    .check-list li {
+      padding: 7px 0 7px 28px;
+      position: relative;
+      border-bottom: 1px dashed #e2e8f0;
+      font-size: 14px;
+    }
+    .check-list li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      top: 6px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      font-weight: 800;
+      text-align: center;
+      line-height: 20px;
+      font-size: 12px;
+    }
+
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .main { padding: 20px; }
+    }
+
+    @media print {
+      .sidebar, .qa-controls, .btn-print { display: none !important; }
+      .layout { grid-template-columns: 1fr; }
+      .main { padding: 0; max-width: 100%; }
+      section, .hero, .stat-card { box-shadow: none !important; break-inside: avoid; }
+      details.qa { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <!-- BARRE LATÉRALE -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="tag">ENSAH • Cycle Ingénieur</span>
+        <h1>Planification des Examens</h1>
+        <p>Binôme : <strong>Mariam &amp; Manar</strong><br />Langage C99 • GTK4 • SQLite3</p>
+      </div>
+
+      <div class="nav-title">Plan de présentation</div>
+      <a class="nav-link active" href="#synthese">1. Vision &amp; Résultat Final</a>
+      <a class="nav-link" href="#etapes-az">2. Chronologie de A à Z</a>
+      <a class="nav-link" href="#architecture">3. Architecture &amp; Fichiers</a>
+      <a class="nav-link" href="#structures-algo">4. Structures C &amp; Algorithmes</a>
+      <a class="nav-link" href="#espaces">5. Les 3 Espaces &amp; Sécurité</a>
+      <a class="nav-link" href="#tests-qualite">6. Tests &amp; Zéro Warning</a>
+      <a class="nav-link" href="#soutenance">7. Convaincre le Prof (Q&amp;A)</a>
+      <a class="nav-link" href="#demo-jourj">8. Scénario de Démo Jour J</a>
+
+      <button class="btn-print" onclick="window.print()">Imprimer / Exporter en PDF</button>
+    </aside>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="main">
+      <!-- HERO -->
+      <header class="hero" id="synthese">
+        <div class="hero-badges">
+          <span class="badge">Projet Universitaire ENSAH</span>
+          <span class="badge">100% Langage C (C99)</span>
+          <span class="badge">GTK4 + Cairo + SQLite3</span>
+          <span class="badge">GitHub : mariam &amp; manar</span>
+        </div>
+        <h2>Plan Récapitulatif de A à Z &amp; Guide de Soutenance</h2>
+        <p>
+          Ce document explique clairement comment nous sommes passées des fondations en <strong>C99 console</strong>
+          (listes chaînées, table de hachage, arbre binaire de recherche, fichiers texte) jusqu'à une véritable
+          <strong>application Desktop native Windows</strong> (<code>Planification_exam.Manar.Mariam.exe</code>)
+          dotée d'une base SQLite, d'un moteur automatique sans conflit et de 3 espaces sécurisés.
+        </p>
+      </header>
+
+      <!-- CHIFFRES CLÉS RÉELS -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="label">Filières ENSAH</div>
+          <div class="val">7</div>
+          <div class="sub">GI, ID, TDIA, GC, GEER, GEE, GM (Niveaux 1 à 3)</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Étudiants en BDD</div>
+          <div class="val">187</div>
+          <div class="sub">CNE normalisés (1 lettre + 7 ou 8 chiffres)</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Modules &amp; Examens</div>
+          <div class="val">50 / 48</div>
+          <div class="sub">50 modules répartis, 48 examens en BDD</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Salles &amp; Surveillants</div>
+          <div class="val">12 / 12</div>
+          <div class="sub">Codes surveillants au format <code>nom.prenom</code></div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Compilation C99</div>
+          <div class="val">0 warning</div>
+          <div class="sub">Options strictes <code>-Wall -Wextra -std=c99</code></div>
+        </div>
+      </div>
+
+      <!-- SECTION 1 : POURQUOI CE PROJET EST SOLIDE -->
+      <section>
+        <h3><span class="section-num">1</span>Ce que le professeur veut voir (et ce que nous livrons)</h3>
+        <p class="section-lead">
+          L'objectif est de remplacer une planification manuelle (source d'erreurs et de chevauchements) par un logiciel fiable écrit en C.
+        </p>
+
+        <div class="grid-3">
+          <div class="mini-card">
+            <h5>1. Maîtrise des fondamentaux C</h5>
+            <p>Structures (<code>struct</code>), pointeurs, allocation dynamique (<code>malloc</code> / <code>realloc</code> / <code>free</code>), listes chaînées, table de hachage et ABR dans le socle console.</p>
+          </div>
+          <div class="mini-card">
+            <h5>2. Algorithme réel sans conflit</h5>
+            <p>Détection automatique des 4 types de conflits (étudiant, salle, surveillant, capacité) et génération d'un planning complet en un clic.</p>
+          </div>
+          <div class="mini-card">
+            <h5>3. Logiciel Desktop complet</h5>
+            <p>Interface graphique native GTK4 aux couleurs de l'ENSAH, persistance relationnelle SQLite3, authentification SHA-256 et exports CSV / PDF.</p>
+          </div>
+        </div>
+
+        <div class="callout green">
+          <strong>Point fort pour convaincre le jury :</strong> nous avons conservé <strong>les deux livrables</strong> dans le même dépôt :
+          le socle algorithmique C99 en console (<code>build/app.exe</code> + tests unitaires) ET son évolution Desktop professionnelle
+          (<code>desktop/build/Planification_exam.Manar.Mariam.exe</code>) qui importe directement les données texte du projet console.
+        </div>
+      </section>
+
+      <!-- SECTION 2 : CHRONOLOGIE DE A À Z -->
+      <section id="etapes-az">
+        <h3><span class="section-num">2</span>Comment le projet a été construit de A à Z</h3>
+        <p class="section-lead">
+          Voici le déroulement réel, étape par étape, tel qu'il apparaît dans l'architecture et l'historique Git (<code>git log</code>).
+        </p>
+
+        <div class="timeline">
+          <div class="step">
+            <div class="step-header">
+              <span class="step-title">Étape A — Conception du socle C99 &amp; contrat d'équipe</span>
+              <div>
+                <span class="who-pill duo">Mariam (Partie A) &amp; Manar (Partie B)</span>
+                <span class="commit-pill">3a3e86f</span>
+              </div>
+            </div>
+            <p>
+              Création de l'arborescence racine (<code>include/</code>, <code>src/</code>, <code>data/</code>, <code>tests/</code>, <code>Makefile</code>) et rédaction de
+              <code>include/structures.h</code> (fichier contrat partagé). Développement modulaire des entités (<code>Etudiant</code>, <code>Enseignant</code>, <code>Module</code>, <code>Salle</code>, <code>Creneau</code>),
+              de la persistance dans <code>data/*.txt</code> (séparateur <code>;</code>), de la table de hachage par CNE (<code>hachage.c</code>) et de l'ABR par nom (<code>arbre.c</code>), avec <code>stubs_manar.c</code> pour isoler les deux parties.
+            </p>
+          </div>
+
+          <div class="step">
+            <div class="step-header">
+              <span class="step-title">Étape B — Passage à l'application Desktop native GTK4 + SQLite3</span>
+              <div>
+                <span class="who-pill">Mariam</span>
+                <span class="commit-pill">cf56b31 → b1a0655</span>
+              </div>
+            </div>
+            <p>
+              Création du dossier <code>desktop/</code> avec une architecture en 3 couches : interface GTK4 + graphiques Cairo (<code>interface.c</code>),
+              logique métier en C (<code>etudiant.c</code>, <code>module.c</code>, <code>salle.c</code>, <code>surveillant.c</code>, <code>examen.c</code>, <code>filiere.c</code>)
+              et base SQLite (<code>database.c</code> → <code>desktop/data/examens.db</code>). Ajout des 7 filières ENSAH, du moteur de conflits, de l'emploi du temps par filière et des exports CSV / PDF.
+            </p>
+          </div>
+
+          <div class="step">
+            <div class="step-header">
+              <span class="step-title">Étape C — Sécurité &amp; Authentification multi-rôles (SHA-256)</span>
+              <div>
+                <span class="who-pill">Mariam</span>
+                <span class="commit-pill">791ed89</span>
+              </div>
+            </div>
+            <p>
+              Ajout de <code>auth.h</code> / <code>auth.c</code> : écran de connexion au lancement de l'application, table <code>utilisateurs</code> en SQLite et hachage des mots de passe en <strong>SHA-256 salé</strong> (aucun mot de passe stocké en clair).
+            </p>
+          </div>
+
+          <div class="step">
+            <div class="step-header">
+              <span class="step-title">Étape D — Développement des Espaces Étudiant &amp; Surveillant</span>
+              <div>
+                <span class="who-pill manar">Manar</span>
+                <span class="commit-pill">fc0d7b9 → 8a88d76</span>
+              </div>
+            </div>
+            <p>
+              Intégration du travail de Manar : <code>espace_etudiant.c</code> (portail en lecture seule isolé sur l'étudiant connecté : emploi du temps, modules, salles, profil)
+              et <code>espace_surveillant.c</code> (planning de surveillance, plan graphique des salles via Cairo, émargement, signalement d'incidents, export PV en PDF).
+            </p>
+          </div>
+
+          <div class="step">
+            <div class="step-header">
+              <span class="step-title">Étape E — Harmonisation ENSAH, refonte graphique &amp; isolation par filière/niveau</span>
+              <div>
+                <span class="who-pill duo">Mariam &amp; Manar</span>
+                <span class="commit-pill">3a45238 → a6bb27e</span>
+              </div>
+            </div>
+            <p>
+              Unification de la charte visuelle bleu royal ENSAH, standardisation du format CNE (1 lettre majuscule + 7 ou 8 chiffres), génération automatique du code surveillant <code>nom.prenom</code>,
+              filtrage strict par filière et niveau, et création de la cible exécutable commune <code>Planification_exam.Manar.Mariam.exe</code>.
+            </p>
+          </div>
+
+          <div class="step">
+            <div class="step-header">
+              <span class="step-title">Étape F — Normalisation finale (niveaux 1–3), correction mémoire &amp; tests</span>
+              <div>
+                <span class="who-pill duo">Finition &amp; Validation</span>
+                <span class="commit-pill">e6aecd1 → 831c011</span>
+              </div>
+            </div>
+            <p>
+              Limitation des niveaux au cycle ingénieur (1re, 2e, 3e année), mise à jour des indications de connexion, correction des 3 CNE hors format dans <code>etudiants.txt</code> et <code>examens.db</code>,
+              suppression de fuites mémoire (<code>g_object_unref</code> sur deux <code>GtkStringList</code>), réécriture de <code>test_metier.c</code> et validation complète de tous les tests avec <strong>0 warning</strong>, puis push sur les branches GitHub <code>mariam</code> et <code>manar</code>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3 : ARCHITECTURE ET FICHIERS -->
+      <section id="architecture">
+        <h3><span class="section-num">3</span>Architecture du projet &amp; rôle de chaque module</h3>
+        <p class="section-lead">
+          Un projet professionnel en C sépare toujours les déclarations (<code>.h</code>), le code (<code>.c</code>), les données (<code>data/</code>) et les tests (<code>tests/</code>).
+        </p>
+
+        <div class="flow">
+          <div class="flow-box">Interface GTK4 + Cairo<br /><small>interface.c, espace_*.c</small></div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-box">Logique Métier C99<br /><small>etudiant.c, examen.c, auth.c...</small></div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-box">Couche Base de Données<br /><small>database.c (SQLite3)</small></div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-box">Fichier persistant<br /><small>desktop/data/examens.db</small></div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <h4>A. Socle Console C99 (à la racine)</h4>
+            <table>
+              <thead>
+                <tr><th>Fichiers</th><th>Rôle pédagogique &amp; technique</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>structures.h</code></td><td>Structures de base figées : <code>Etudiant</code>, <code>Enseignant</code>, <code>Module</code>, <code>Salle</code>, <code>Creneau</code>, <code>Examen</code>.</td></tr>
+                <tr><td><code>liste.h/.c</code></td><td>Manipulation des listes chaînées d'étudiants (ajout, recherche, suppression en cascade dans les modules).</td></tr>
+                <tr><td><code>hachage.h/.c</code></td><td>Table de hachage (<code>TAILLE_HASH = 101</code>) pour retrouver un étudiant par CNE en <strong>O(1)</strong> en moyenne.</td></tr>
+                <tr><td><code>arbre.h/.c</code></td><td>Arbre Binaire de Recherche (ABR) trié par nom + <code>parcoursInfixe</code> pour afficher par ordre alphabétique.</td></tr>
+                <tr><td><code>fichier.h/.c</code></td><td>Chargement et sauvegarde des 6 fichiers <code>data/*.txt</code> (gestion des fichiers absents et lignes mal formées).</td></tr>
+                <tr><td><code>menu.c</code>, <code>utils.c</code>, <code>stubs_manar.c</code></td><td>Menu console sécurisé (sans <code>scanf</code> brut), saisie contrôlée et points d'extension Partie B.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <h4>B. Application Desktop GTK4 (<code>desktop/</code>)</h4>
+            <table>
+              <thead>
+                <tr><th>Fichiers</th><th>Rôle dans l'application finale</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>main.c</code> &amp; <code>interface.c</code></td><td>Démarrage GTK4, écran de connexion, tableau de bord Admin, graphiques Cairo et emploi du temps.</td></tr>
+                <tr><td><code>database.h/.c</code></td><td>Ouverture/création de <code>examens.db</code>, statistiques du dashboard, import depuis <code>../data/*.txt</code>.</td></tr>
+                <tr><td><code>auth.h/.c</code></td><td>Gestion des comptes (<code>admin</code>, <code>etudiant</code>, <code>surveillant</code>) avec hachage SHA-256.</td></tr>
+                <tr><td><code>filiere.h/.c</code></td><td>Gestion des 7 filières ENSAH, séparation stricte par filière et import de listes réelles.</td></tr>
+                <tr><td><code>etudiant.c</code>, <code>module.c</code>, <code>salle.c</code>, <code>surveillant.c</code></td><td>Opérations CRUD SQLite, validation CNE (<code>etudiant_cne_est_valide</code>) et codes <code>nom.prenom</code>.</td></tr>
+                <tr><td><code>examen.h/.c</code></td><td>Détection des 4 conflits, génération automatique, filtres jour/semaine/mois, exports CSV &amp; PDF.</td></tr>
+                <tr><td><code>espace_etudiant.c</code> &amp; <code>espace_surveillant.c</code></td><td>Portails dédiés pour l'étudiant (lecture seule) et le surveillant (émargement, incidents, PV PDF).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4 : STRUCTURES DE DONNÉES & ALGORITHMES -->
+      <section id="structures-algo">
+        <h3><span class="section-num">4</span>Structures de données C &amp; Logique de planification</h3>
+        <p class="section-lead">
+          Expliqué simplement : pourquoi nous utilisons des pointeurs, des listes chaînées et comment l'ordinateur évite les conflits.
+        </p>
+
+        <div class="grid-2">
+          <div class="mini-card">
+            <h5>1. Pourquoi des listes chaînées (<code>struct *suivant</code>) ?</h5>
+            <p>
+              Contrairement à un tableau fixe (par exemple limité à 100 étudiants), une liste chaînée grandit dynamiquement grâce à <code>malloc</code>.
+              Dans <code>desktop/include/structures.h</code>, chaque entité (<code>Etudiant</code>, <code>Module</code>, <code>Salle</code>, <code>Surveillant</code>, <code>Examen</code>) contient un pointeur
+              <code>suivant</code> et possède sa propre fonction <code>*_liberer_liste()</code> qui appelle <code>free()</code> sur chaque maillon.
+            </p>
+          </div>
+          <div class="mini-card">
+            <h5>2. Copie indépendante vs pointeur partagé (Console)</h5>
+            <p>
+              Dans le projet console, <code>Module.inscrits</code> stocke des <strong>copies</strong> d'étudiants plutôt que les pointeurs originaux :
+              ainsi, libérer un module ne détruit pas la liste principale des étudiants. Lorsqu'on supprime un étudiant, on le retire aussi des modules inscrits.
+            </p>
+          </div>
+          <div class="mini-card">
+            <h5>3. Table de hachage &amp; ABR (Console)</h5>
+            <p>
+              <code>hacher(cne, 101)</code> additionne les codes ASCII du CNE modulo <code>101</code> (nombre premier) et gère les collisions par chaînage (<code>NoeudHash</code>).
+              L'ABR (<code>NoeudABR</code>) trie les noms automatiquement à l'insertion ; son parcours infixe (Gauche → Racine → Droite) affiche la liste par ordre alphabétique.
+            </p>
+          </div>
+          <div class="mini-card">
+            <h5>4. Génération automatique (<code>examen_generer_automatique</code>)</h5>
+            <p>
+              Les modules non programmés sont triés par <strong>degré de conflit / nombre d'inscrits décroissant</strong> (les examens les plus contraints sont placés en premier, comme dans Welsh-Powell),
+              puis l'algorithme cherche la première combinaison <em>(date, créneau, salle disponible de capacité suffisante, surveillants libres)</em> validée sans conflit.
+            </p>
+          </div>
+        </div>
+
+        <h4>Les 4 règles bloquantes de <code>examen_verifier_conflits()</code></h4>
+        <table>
+          <thead>
+            <tr><th>#</th><th>Contrainte métier</th><th>Comment le code C la vérifie avant d'enregistrer</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td><strong>Aucun chevauchement étudiant</strong></td>
+              <td>Vérifie via SQLite si au moins un étudiant inscrit au module a déjà un autre examen sur la même date avec chevauchement d'horaire.</td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td><strong>Une salle = un seul examen à la fois</strong></td>
+              <td>Vérifie que la salle est marquée <code>disponible = 1</code> et qu'aucun autre examen n'occupe cette salle sur ce créneau.</td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td><strong>Un surveillant = un seul examen à la fois</strong></td>
+              <td>Contrôle pour chacun des surveillants affectés qu'il n'est pas déjà assigné à un autre examen sur le même intervalle horaire.</td>
+            </tr>
+            <tr>
+              <td>4</td>
+              <td><strong>Respect strict de la capacité</strong></td>
+              <td>Compare <code>nb_inscrits</code> du module avec <code>capacite</code> de la salle ; refuse l'affectation si l'effectif dépasse les places disponibles.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- SECTION 5 : LES 3 ESPACES & SÉCURITÉ -->
+      <section id="espaces">
+        <h3><span class="section-num">5</span>Sécurité &amp; Fonctionnement des 3 espaces</h3>
+        <p class="section-lead">
+          Au démarrage, <code>auth_initialiser()</code> prépare les comptes dans la table SQLite <code>utilisateurs</code> et oriente chaque personne vers son espace dédié.
+        </p>
+
+        <div class="grid-3">
+          <div class="mini-card">
+            <h5>Espace Administrateur (<code>ROLE_ADMIN</code>)</h5>
+            <ul>
+              <li>Tableau de bord avec compteurs réels et graphique Cairo</li>
+              <li>Gestion des 7 filières ENSAH (niveaux 1 à 3)</li>
+              <li>CRUD complet : Étudiants, Modules, Salles, Surveillants</li>
+              <li>Planification manuelle (avec alerte conflits) ou automatique</li>
+              <li>Emploi du temps par filière + export CSV / PDF</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h5>Espace Étudiant (<code>ROLE_ETUDIANT</code>)</h5>
+            <ul>
+              <li>Connexion par CNE (format <code>M12345678</code>)</li>
+              <li>Accès strictement isolé sur son <code>id_etudiant</code></li>
+              <li>Consultation en lecture seule de son planning d'examens</li>
+              <li>Vue de ses modules, salles et horaires</li>
+              <li>Modification sécurisée de son mot de passe</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h5>Espace Surveillant (<code>ROLE_SURVEILLANT</code>)</h5>
+            <ul>
+              <li>Connexion par code <code>nom.prenom</code> (ex : <code>idrissi.karim</code>) ou email</li>
+              <li>Consultation de ses séances de surveillance assignées</li>
+              <li>Plan visuel de salle dessiné avec Cairo</li>
+              <li>Émargement des étudiants (présent / absent)</li>
+              <li>Signalement d'incidents et export du PV en PDF</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Sécurité appliquée en C :</strong>
+          1) Tous les mots de passe sont transformés en empreinte <strong>SHA-256</strong> avant stockage ;
+          2) Toutes les requêtes SQLite utilisent des requêtes préparées (<code>sqlite3_prepare_v2</code> + <code>sqlite3_bind_*</code>) pour empêcher toute injection SQL ;
+          3) Toutes les chaînes utilisent des bornes strictes (<code>snprintf</code> / <code>strncpy</code> avec <code>'\0'</code> explicite) pour éviter les débordements de mémoire.
+        </div>
+      </section>
+
+      <!-- SECTION 6 : TESTS ET QUALITÉ -->
+      <section id="tests-qualite">
+        <h3><span class="section-num">6</span>Vérifications, corrections finales &amp; résultats des tests</h3>
+        <p class="section-lead">
+          Tout ce qui a été compilé, corrigé et exécuté pour garantir que le rendu final fonctionne sans erreur ni fuite mémoire.
+        </p>
+
+        <ul class="check-list">
+          <li><strong>Compilation stricte C99 :</strong> <code>-Wall -Wextra -std=c99</code> produit <strong>0 warning</strong> sur la version console et sur la version Desktop GTK4.</li>
+          <li><strong>Tests console passés (<code>EXIT=0</code>) :</strong> <code>test_fichier.c</code> (fichiers absents/mal formés, sauvegarde/rechargement), <code>test_liste.c</code> (suppression en cascade, CRUD) et <code>test_structures.c</code> (table de hachage + ABR).</li>
+          <li><strong>Tests Desktop passés (<code>test_metier.exe</code>) :</strong> import de 157 étudiants, 12 surveillants, 22 modules, 12 salles, 437 inscriptions ; validation des 4 règles de conflits ; génération automatique de 52 examens avec 0 échec ; authentification des 3 rôles.</li>
+          <li><strong>Intégrité de <code>examens.db</code> :</strong> 187 étudiants tous en niveaux 1 à 3, 0 CNE hors format (8–9 caractères), tous les surveillants dotés d'un code <code>nom.prenom</code>, et aucun ancien compte <code>surv1</code>.</li>
+          <li><strong>Correction mémoire :</strong> ajout de <code>g_object_unref</code> sur les <code>GtkStringList</code> dans <code>espace_surveillant.c</code> et libération de chaque liste chaînée.</li>
+        </ul>
+
+        <pre># Compilation Desktop sous MSYS2 UCRT64 (dans desktop/)
+gcc -Wall -Wextra -std=c99 -Iinclude $(pkg-config --cflags gtk4 sqlite3 cairo) src/*.c \
+    -o build/Planification_exam.Manar.Mariam.exe $(pkg-config --libs gtk4 sqlite3 cairo) -mwindows</pre>
+      </section>
+
+      <!-- SECTION 7 : CONVAINCRE LE PROF -->
+      <section id="soutenance">
+        <h3><span class="section-num">7</span>Questions fréquentes du jury &amp; réponses simples pour convaincre</h3>
+        <p class="section-lead">
+          Cliquez sur chaque question pour afficher une réponse courte, précise et facile à dire à l'oral.
+        </p>
+
+        <div class="qa-controls">
+          <button class="btn-sm" onclick="toggleAllQA(true)">Tout ouvrir</button>
+          <button class="btn-sm" onclick="toggleAllQA(false)">Tout fermer</button>
+        </div>
+
+        <details class="qa" open>
+          <summary>1. Pourquoi avoir choisi le langage C + GTK4 + SQLite au lieu d'un autre langage ?</summary>
+          <div class="ans">
+            Le cahier des charges imposait une vraie application native en <strong>C99</strong>. Nous avons utilisé <strong>GTK4</strong> (qui est écrit en C) pour créer une interface moderne sans quitter le langage C, <strong>Cairo</strong> pour tracer les graphiques et générer les PDF vectoriels, et <strong>SQLite3</strong> pour stocker les données de façon fiable dans un seul fichier portable (<code>examens.db</code>) sans installer de serveur externe.
+          </div>
+        </details>
+
+        <details class="qa">
+          <summary>2. Comment fonctionne la détection des conflits avant d'enregistrer un examen ?</summary>
+          <div class="ans">
+            À chaque ajout ou modification, la fonction <code>examen_verifier_conflits()</code> exécute 4 contrôles avant toute écriture en base : (1) aucun étudiant inscrit n'a déjà un examen au même créneau, (2) la salle est disponible et libre sur ce créneau, (3) aucun surveillant choisi n'est déjà affecté ailleurs au même moment, et (4) le nombre d'inscrits est inférieur ou égal à la capacité de la salle. S'il y a un conflit, un rapport détaillé bloque la validation et l'explique à l'utilisateur.
+          </div>
+        </details>
+
+        <details class="qa">
+          <summary>3. Comment fonctionne la génération automatique du planning ?</summary>
+          <div class="ans">
+            La fonction <code>examen_generer_automatique()</code> s'inspire d'une heuristique de coloration de graphe (de type Welsh-Powell) : elle trie d'abord les modules non planifiés selon le nombre de conflits potentiels et l'effectif décroissant. Pour chaque module, elle teste les jours, créneaux horaires, salles assez grandes et surveillants libres jusqu'à trouver le premier placement qui passe les 4 règles de <code>examen_verifier_conflits()</code> avec zéro conflit.
+          </div>
+        </details>
+
+        <details class="qa">
+          <summary>4. Où utilise-t-on les pointeurs, les listes chaînées et la gestion mémoire en C ?</summary>
+          <div class="ans">
+            Chaque fonction de listing (ex : <code>etudiant_lister</code>, <code>module_lister</code>, <code>examen_lister</code>) alloue dynamiquement les résultats avec <code>malloc</code> ou <code>calloc</code> sous forme de liste chaînée via un pointeur <code>suivant</code>, puis l'interface appelle systématiquement la fonction de libération dédiée (<code>*_liberer_liste</code>) pour éviter les fuites mémoire. Dans la version console, nous utilisons aussi une table de hachage (chaînage de pointeurs) et un ABR (pointeurs <code>gauche</code> / <code>droite</code>).
+          </div>
+        </details>
+
+        <details class="qa">
+          <summary>5. Comment évitez-vous les failles de sécurité (mots de passe et SQL) ?</summary>
+          <div class="ans">
+            D'abord, aucun mot de passe n'est enregistré en clair : <code>auth.c</code> applique un <strong>SHA-256</strong> salé avant l'enregistrement et lors de la vérification. Ensuite, toutes les requêtes SQL passent par <code>sqlite3_prepare_v2</code> et <code>sqlite3_bind_text</code> / <code>sqlite3_bind_int</code>, ce qui protège contre les injections SQL. Enfin, l'espace étudiant filtre toutes ses requêtes par l'<code>id_etudiant</code> connecté.
+          </div>
+        </details>
+
+        <details class="qa">
+          <summary>6. Comment avez-vous travaillé à deux (Mariam &amp; Manar) sans écraser votre code ?</summary>
+          <div class="ans">
+            Nous avons découpé le projet en modules indépendants avec des fichiers d'en-tête <code>.h</code> clairs formant un contrat d'interface, puis travaillé sur GitHub avec deux branches distinctes (<code>mariam</code> et <code>manar</code>). Chaque fonctionnalité a été validée par des tests unitaires (<code>test_fichier</code>, <code>test_liste</code>, <code>test_structures</code>, <code>test_metier</code>) après fusion des branches.
+          </div>
+        </details>
+      </section>
+
+      <!-- SECTION 8 : SCÉNARIO DE DÉMO JOUR J -->
+      <section id="demo-jourj">
+        <h3><span class="section-num">8</span>Plan rapide pour votre démonstration de 5 minutes devant le prof</h3>
+        <p class="section-lead">
+          Un enchaînement simple et fluide pour montrer l'essentiel sans stress le jour de la soutenance :
+        </p>
+        <table>
+          <thead>
+            <tr><th>Minute</th><th>Action à montrer à l'écran</th><th>Ce que vous expliquez à l'oral</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>0 – 1 min</strong></td>
+              <td>Lancer <code>Planification_exam.Manar.Mariam.exe</code> → connexion <strong>Admin</strong>.</td>
+              <td>Expliquer l'architecture C99 + GTK4 + SQLite3 et la sécurité SHA-256 dès l'accueil.</td>
+            </tr>
+            <tr>
+              <td><strong>1 – 2 min</strong></td>
+              <td>Montrer le <strong>Tableau de bord</strong> et l'onglet <strong>Filières ENSAH</strong> (7 filières, niveaux 1–3).</td>
+              <td>Montrer que les compteurs et le graphique Cairo reflètent les données réelles de la base SQLite (187 étudiants, 50 modules, 12 salles).</td>
+            </tr>
+            <tr>
+              <td><strong>2 – 3 min</strong></td>
+              <td>Aller dans <strong>Planification</strong> et provoquer volontairement un conflit (ex : salle trop petite ou double créneau).</td>
+              <td>Prouver au jury que le système bloque l'erreur et explique la règle violée en temps réel.</td>
+            </tr>
+            <tr>
+              <td><strong>3 – 4 min</strong></td>
+              <td>Ouvrir <strong>Planning &amp; Export</strong> → afficher l'emploi du temps d'une filière + exporter en <strong>PDF</strong> ou <strong>CSV</strong>.</td>
+              <td>Montrer la lisibilité par filière/créneau et le rendu vectoriel généré directement en C via Cairo.</td>
+            </tr>
+            <tr>
+              <td><strong>4 – 5 min</strong></td>
+              <td>Se déconnecter et se connecter en <strong>Étudiant</strong> (ex : <code>R12345567</code>) puis en <strong>Surveillant</strong> (ex : <code>idrissi.karim</code>).</td>
+              <td>Prouver l'isolation des rôles : consultation personnelle pour l'étudiant, émargement/incidents/PV PDF pour le surveillant, et conclure sur les tests réussis avec 0 warning.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout amber">
+          <strong>Astuce finale avant d'entrer en salle :</strong> lancez toujours l'exécutable depuis le dossier <code>desktop/</code>
+          (<code>.\build\Planification_exam.Manar.Mariam.exe</code>) afin qu'il charge immédiatement la base <code>data/examens.db</code> pré-remplie.
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function toggleAllQA(open) {
+      document.querySelectorAll('details.qa').forEach(function (d) {
+        d.open = open;
+      });
+    }
+
+    const links = document.querySelectorAll('.nav-link');
+    links.forEach(function (link) {
+      link.addEventListener('click', function () {
+        links.forEach(function (l) { l.classList.remove('active'); });
+        link.classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>
