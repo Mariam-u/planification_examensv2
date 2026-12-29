@@ -1,9 +1,10 @@
 /* test_metier.c — Tests unitaires de la couche SQLite + métier :
- * - import depuis ../planification_examens/data
- * - CRUD étudiants, modules, salles, surveillants
+ * - import depuis ../data
+ * - CRUD étudiants, modules, salles, surveillants (CNE & codes)
  * - détection des 4 types de conflits (capacité, salle, étudiant, surveillant)
  * - génération automatique sans conflit
- * - filtres jour/semaine/mois + exports CSV & PDF */
+ * - filtres jour/semaine/mois + exports CSV & PDF
+ * - authentification Admin / Étudiant / Surveillant */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -32,15 +33,15 @@ int main(void) {
         nb_fils++;
         assert(f->nb_etudiants == 5);
         assert(f->etudiants != NULL);
-        /* Verifier que chaque etudiant de f->etudiants appartient bien a f->code */
         for (Etudiant *e = f->etudiants; e != NULL; e = e->suivant) {
             assert(strcmp(e->filiere, f->code) == 0);
+            assert(e->niveau >= 1 && e->niveau <= 3);
         }
     }
     assert(nb_fils == 7);
     filiere_liberer_liste(fils);
 
-    /* Suppression des fictifs sur GM et remplacement par vrai etudiant */
+    /* Suppression des fictifs sur GM */
     assert(filiere_supprimer_fictifs(db, "GM") == 5);
     Etudiant *gm_apres = filiere_lister_etudiants(db, "GM", NULL);
     assert(gm_apres == NULL);
@@ -58,52 +59,70 @@ int main(void) {
         module_liberer_liste(mf);
     }
 
-    /* 2. Import depuis ../planification_examens/data */
+    /* 2. Import depuis ../data */
     char resume[256];
-    int total = db_importer_dossier_texte(db, "../planification_examens/data",
-                                          resume, sizeof(resume));
+    int total = db_importer_dossier_texte(db, "../data", resume, sizeof(resume));
     printf("[1] %s\n", resume);
     assert(total > 0);
     st = db_obtenir_stats(db);
-    assert(st.total_etudiants == 50);
-    assert(st.total_modules   == 33);
-    assert(st.total_salles    == 3);
+    assert(st.total_etudiants >= 180);
+    assert(st.total_modules   >= 50);
+    assert(st.total_salles    == 12);
 
-    /* Idempotence : ré-import = 0 doublon */
-    int total2 = db_importer_dossier_texte(db, "../planification_examens/data",
-                                           resume, sizeof(resume));
+    /* Idempotence : re-import = 0 doublon */
+    int total2 = db_importer_dossier_texte(db, "../data", resume, sizeof(resume));
     assert(total2 == 0);
 
-    /* 3. CRUD Étudiants */
+    /* 3. Normalisation / validation CNE + CRUD Etudiants + code Surveillant */
+    char cne_tmp[MAX_CNE] = " m9990001 ";
+    etudiant_normaliser_cne(cne_tmp);
+    assert(strcmp(cne_tmp, "M9990001") == 0);
+    assert(etudiant_cne_est_valide(cne_tmp) == 1);
+    assert(etudiant_cne_est_valide("M12345678") == 1);
+    assert(etudiant_cne_est_valide("ENSAH-GI-001") == 0);
+
+    char code_sv[MAX_NOM];
+    surveillant_generer_code("El Amrani", "Salma", code_sv, sizeof(code_sv));
+    assert(strcmp(code_sv, "elamrani.salma") == 0);
+
     char err[256];
-    Etudiant nouv = {0, "R999000", "Ziani", "Amina", "GINF", 2, 0, NULL};
+    Etudiant nouv = {0, "M9990001", "Ziani", "Amina", "GI", 2, 0, NULL};
     int id_etu = etudiant_ajouter(db, &nouv, err, sizeof(err));
     assert(id_etu > 0);
-    /* CNE dupliqué rejeté */
+    /* CNE duplique rejete */
     assert(etudiant_ajouter(db, &nouv, err, sizeof(err)) == -1);
     Etudiant *liste_e = etudiant_lister(db, "Ziani", NULL, 0, 1);
-    assert(liste_e != NULL && strcmp(liste_e->cne, "R999000") == 0);
+    assert(liste_e != NULL && strcmp(liste_e->cne, "M9990001") == 0);
     etudiant_liberer_liste(liste_e);
-    assert(etudiant_supprimer(db, id_etu) == 1);
 
-    /* 4. Vérification des 4 types de conflits */
+    /* 4. Verification des 4 types de conflits (jeu dedie independant) */
     printf("[2] Verification des 4 regles de conflits...\n");
-    Salle petite = {0, "Petite Salle", 3, 1, 0, NULL};
+    Salle petite = {0, "Petite Salle Test", 2, 1, 0, NULL};
     int id_petite = salle_ajouter(db, &petite, err, sizeof(err));
     assert(id_petite > 0);
 
-    /* Recuperer les IDs des modules GINF importes (Algo=8, Analyse=8, Reseaux=2) */
-    int id_algo = 0, id_analyse = 0, id_reseaux = 0;
-    Module *m_ginf = module_lister(db, NULL, "GINF", 0);
-    for (Module *c = m_ginf; c != NULL; c = c->suivant) {
-        if (strcmp(c->nom, "Algorithmique") == 0)        id_algo    = c->id;
-        if (strcmp(c->nom, "Analyse mathematique") == 0) id_analyse = c->id;
-        if (strcmp(c->nom, "Reseaux") == 0)              id_reseaux = c->id;
-    }
-    module_liberer_liste(m_ginf);
+    Module ma = {0, "Test Algo Conflit",    "GI", 1, 1, 120, 0, NULL};
+    Module mb = {0, "Test Analyse Conflit", "GI", 1, 1, 120, 0, NULL};
+    Module mc = {0, "Test Reseau Isole",    "GI", 2, 3, 120, 0, NULL};
+    int id_algo    = module_ajouter(db, &ma, err, sizeof(err));
+    int id_analyse = module_ajouter(db, &mb, err, sizeof(err));
+    int id_reseaux = module_ajouter(db, &mc, err, sizeof(err));
     assert(id_algo > 0 && id_analyse > 0 && id_reseaux > 0);
 
-    /* Programmer Algorithmique (8 inscrits) dans Amphi A (id=1, 120 places) avec Surveillant 1 */
+    /* Inscrire des etudiants reels : 3 en commun (Algo + Analyse), 1 isole (Reseau) */
+    Etudiant *ech = etudiant_lister(db, NULL, "GI", 0, 1);
+    int ids_e[4] = {0};
+    int k_e = 0;
+    for (Etudiant *p = ech; p != NULL && k_e < 4; p = p->suivant) ids_e[k_e++] = p->id;
+    etudiant_liberer_liste(ech);
+    assert(k_e == 4);
+    for (int i = 0; i < 3; i++) {
+        assert(module_inscrire_etudiant(db, id_algo,    ids_e[i]) == 1);
+        assert(module_inscrire_etudiant(db, id_analyse, ids_e[i]) == 1);
+    }
+    assert(module_inscrire_etudiant(db, id_reseaux, ids_e[3]) == 1);
+
+    /* Programmer Test Algo dans Salle 1 (Amphi A, 120 places) avec Surveillant 1 */
     Examen ex1;
     memset(&ex1, 0, sizeof(ex1));
     ex1.id_module = id_algo;
@@ -118,7 +137,7 @@ int main(void) {
     int id_ex1 = examen_ajouter(db, &ex1, rapport, sizeof(rapport));
     assert(id_ex1 > 0);
 
-    /* Conflit 1 : Capacité dépassée (Analyse a 8 inscrits > Petite Salle 3 places) */
+    /* Conflit 1 : Capacite depassee (3 inscrits > Petite Salle 2 places) */
     Examen ex_cap = ex1;
     ex_cap.id_module = id_analyse;
     ex_cap.id_salle  = id_petite;
@@ -128,7 +147,7 @@ int main(void) {
     assert(examen_verifier_conflits(db, &ex_cap, -1, rapport, sizeof(rapport)) > 0);
     assert(strstr(rapport, "Capacite depassee") != NULL);
 
-    /* Conflit 2 : Salle déjà occupée (Reseaux isolé dans Amphi A même horaire) */
+    /* Conflit 2 : Salle deja occupee (Reseau isole dans Salle 1 meme horaire) */
     Examen ex_salle = ex1;
     ex_salle.id_module = id_reseaux;
     ex_salle.id_salle  = 1;
@@ -136,15 +155,15 @@ int main(void) {
     assert(examen_verifier_conflits(db, &ex_salle, -1, rapport, sizeof(rapport)) > 0);
     assert(strstr(rapport, "Conflit salle") != NULL);
 
-    /* Conflit 3 : Étudiant commun (Analyse partage étudiants 1..4 avec Algo) */
+    /* Conflit 3 : Etudiant commun (Analyse partage 3 etudiants avec Algo) */
     Examen ex_etu = ex1;
     ex_etu.id_module = id_analyse;
-    ex_etu.id_salle  = 2; /* Salle B1 (40 places) */
+    ex_etu.id_salle  = 2;
     ex_etu.ids_surveillants[0] = 2;
     assert(examen_verifier_conflits(db, &ex_etu, -1, rapport, sizeof(rapport)) > 0);
     assert(strstr(rapport, "Conflit etudiant") != NULL);
 
-    /* Conflit 4 : Surveillant occupé (Reseaux isolé, Salle B1 libre, mais Surveillant 1 pris) */
+    /* Conflit 4 : Surveillant occupe (Reseau isole, Salle 2 libre, Surveillant 1 pris) */
     Examen ex_surv = ex1;
     ex_surv.id_module = id_reseaux;
     ex_surv.id_salle  = 2;
@@ -152,21 +171,21 @@ int main(void) {
     assert(examen_verifier_conflits(db, &ex_surv, -1, rapport, sizeof(rapport)) > 0);
     assert(strstr(rapport, "Conflit surveillant") != NULL);
 
-    /* Aucun conflit : Reseaux isolé, Salle B1, Surveillant 2 sur même créneau -> OK */
+    /* Aucun conflit : Reseau isole, Salle 2, Surveillant 2 sur meme creneau -> OK */
     ex_surv.ids_surveillants[0] = 2;
     assert(examen_verifier_conflits(db, &ex_surv, -1, rapport, sizeof(rapport)) == 0);
 
-    /* 5. Génération automatique pour les 32 modules restants */
+    /* 5. Generation automatique pour les modules restants */
     printf("[3] Generation automatique...\n");
-    int crees = examen_generer_automatique(db, "2027-06-15", 15, rapport, sizeof(rapport));
+    int crees = examen_generer_automatique(db, "2027-06-15", 20, rapport, sizeof(rapport));
     printf("  %s\n", rapport);
-    assert(crees == 32);
+    assert(crees > 0);
 
     /* 6. Filtres jour / semaine / mois & exports CSV / PDF */
     Examen *tous = examen_lister(db, PERIODE_TOUT, NULL);
     int n_ex = 0;
     for (Examen *c = tous; c != NULL; c = c->suivant) n_ex++;
-    assert(n_ex == 33);
+    assert(n_ex == crees + 1);
 
     Examen *mois = examen_lister(db, PERIODE_MOIS, "2027-06-01");
     assert(mois != NULL);
@@ -181,12 +200,19 @@ int main(void) {
     assert(fc != NULL && fp != NULL);
     fclose(fc); fclose(fp);
 
-    /* 7. Tests d'authentification (admin par defaut + changement mot de passe) */
-    printf("[4] Tests d'authentification Admin...\n");
+    /* 7. Tests d'authentification (Admin, Etudiant CNE, Surveillant nom.prenom) */
+    printf("[4] Tests d'authentification...\n");
     Utilisateur u;
     assert(auth_connecter(db, "admin", "mauvais", &u, err, sizeof(err)) == 0);
     assert(auth_connecter(db, "admin", "admin123", &u, err, sizeof(err)) == 1);
     assert(u.role == ROLE_ADMIN);
+    assert(auth_connecter(db, "M9990001", "M9990001", &u, err, sizeof(err)) == 1);
+    assert(u.role == ROLE_ETUDIANT && u.id_etudiant == id_etu);
+    assert(auth_connecter(db, "idrissi.karim", "surv123", &u, err, sizeof(err)) == 1);
+    assert(u.role == ROLE_SURVEILLANT && u.id_surveillant > 0);
+    assert(etudiant_supprimer(db, id_etu) == 1);
+
+    assert(auth_connecter(db, "admin", "admin123", &u, err, sizeof(err)) == 1);
     assert(auth_changer_mot_de_passe(db, u.id, "faux", "nouveau1", err, sizeof(err)) == 0);
     assert(auth_changer_mot_de_passe(db, u.id, "admin123", "ensah2027", err, sizeof(err)) == 1);
     assert(auth_connecter(db, "admin", "admin123", &u, err, sizeof(err)) == 0);

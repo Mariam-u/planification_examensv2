@@ -1581,10 +1581,12 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
     }
 
     sv_ui->em_sync_lock = 1;
-    gtk_drop_down_set_model(GTK_DROP_DOWN(sv_ui->em_combo_seance),
-                            G_LIST_MODEL(gtk_string_list_new(items)));
-    gtk_drop_down_set_model(GTK_DROP_DOWN(sv_ui->inc_combo_seance),
-                            G_LIST_MODEL(gtk_string_list_new(items)));
+    GtkStringList *sl_em  = gtk_string_list_new(items);
+    GtkStringList *sl_inc = gtk_string_list_new(items);
+    gtk_drop_down_set_model(GTK_DROP_DOWN(sv_ui->em_combo_seance),  G_LIST_MODEL(sl_em));
+    gtk_drop_down_set_model(GTK_DROP_DOWN(sv_ui->inc_combo_seance), G_LIST_MODEL(sl_inc));
+    g_object_unref(sl_em);
+    g_object_unref(sl_inc);
     sv_ui->em_sync_lock = 0;
 
     if (sv_ui->timer_id == 0) {

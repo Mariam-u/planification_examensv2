@@ -3157,7 +3157,7 @@ static void actualiser_etat_role_login(AppUI *ui) {
     } else if (ui->login_role_sel == ROLE_ETUDIANT) {
         gtk_widget_add_css_class(ui->login_role_etudiant, "active");
         gtk_label_set_text(GTK_LABEL(ui->login_info_role),
-            "Espace Étudiant — connectez-vous avec votre CNE (ex : M12345678 ou ENSAH-GI-001)");
+            "Espace Étudiant — connectez-vous avec votre CNE (1 lettre majuscule + 7 ou 8 chiffres, ex : M12345678)");
         if (ui->login_user_lbl)
             gtk_label_set_text(GTK_LABEL(ui->login_user_lbl), "CNE");
         if (ui->login_user) {
@@ -3170,16 +3170,16 @@ static void actualiser_etat_role_login(AppUI *ui) {
         gtk_widget_add_css_class(ui->login_role_surveillant, "active");
         char info[180], ph[96];
         snprintf(info, sizeof(info),
-                 "Espace Surveillant — identifiant, code ou email (ex : surv1 / %s / surv123)", ex_surv);
-        snprintf(ph, sizeof(ph), "ex : surv1 ou %s", ex_surv);
+                 "Espace Surveillant — code nom.prenom ou email (ex : %s / surv123)", ex_surv);
+        snprintf(ph, sizeof(ph), "ex : %s", ex_surv);
         gtk_label_set_text(GTK_LABEL(ui->login_info_role), info);
         if (ui->login_user_lbl)
-            gtk_label_set_text(GTK_LABEL(ui->login_user_lbl), "Identifiant, code ou email");
+            gtk_label_set_text(GTK_LABEL(ui->login_user_lbl), "Code (nom.prenom) ou Email");
         if (ui->login_user) {
             gtk_entry_set_placeholder_text(GTK_ENTRY(ui->login_user), ph);
             const char *cur = gtk_editable_get_text(GTK_EDITABLE(ui->login_user));
-            if (cur == NULL || cur[0] == '\0' || strcmp(cur, "admin") == 0)
-                gtk_editable_set_text(GTK_EDITABLE(ui->login_user), "surv1");
+            if (cur == NULL || cur[0] == '\0' || strcmp(cur, "admin") == 0 || strcmp(cur, "surv1") == 0)
+                gtk_editable_set_text(GTK_EDITABLE(ui->login_user), ex_surv);
         }
     }
     afficher_msg(ui->login_msg, NULL, 0);
