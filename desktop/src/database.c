@@ -27,7 +27,7 @@ static const char *SCHEMA_SQL =
     "  nom TEXT NOT NULL,"
     "  prenom TEXT NOT NULL,"
     "  filiere TEXT NOT NULL,"
-    "  niveau INTEGER NOT NULL CHECK(niveau >= 1 AND niveau <= 5),"
+    "  niveau INTEGER NOT NULL CHECK(niveau >= 1 AND niveau <= 3),"
     "  est_fictif INTEGER NOT NULL DEFAULT 0"
     ");"
     "CREATE TABLE IF NOT EXISTS modules ("
@@ -321,7 +321,7 @@ int db_importer_dossier_texte(sqlite3 *db, const char *dossier_data,
                     strncpy(m.nom,     c[1], MAX_MODULE  - 1);
                     strncpy(m.filiere, c[2], MAX_FILIERE - 1);
                     m.semestre = sem;
-                    m.niveau   = (sem >= 1 && sem <= 5) ? sem : 1;
+                    m.niveau   = (sem >= 1 && sem <= 6) ? ((sem + 1) / 2) : 1;
                     m.duree    = dur;
                     new_id = module_ajouter(db, &m, err, sizeof(err));
                     if (new_id > 0) nb_mod++;

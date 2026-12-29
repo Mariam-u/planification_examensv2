@@ -96,7 +96,7 @@ static void menuEtudiants(AppData *app) {
             lireChaineValide("  Nom     : ", nom, MAX_NOM);
             lireChaineValide("  Prenom  : ", prenom, MAX_NOM);
             lireChaineValide("  Filiere : ", filiere, MAX_FILIERE);
-            int niveau = lireEntier("  Niveau (1-5) : ", 1, 5);
+            int niveau = lireEntier("  Niveau (1-3) : ", 1, 3);
 
             int id = genererIdEtudiant(app->etudiants);
             Etudiant *e = creerEtudiant(id, cne, nom, prenom, filiere, niveau);
@@ -160,7 +160,7 @@ static void menuEtudiants(AppData *app) {
             lireChaineValide("  Nouveau nom     : ", nom, MAX_NOM);
             lireChaineValide("  Nouveau prenom  : ", prenom, MAX_NOM);
             lireChaineValide("  Nouvelle filiere: ", filiere, MAX_FILIERE);
-            int niveau = lireEntier("  Nouveau niveau (1-5) : ", 1, 5);
+            int niveau = lireEntier("  Nouveau niveau (1-3) : ", 1, 3);
 
             /* Retirer puis réinsérer dans l'ABR car le nom (clé) peut changer */
             app->abr = supprimerABR(app->abr, id);

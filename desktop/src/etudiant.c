@@ -90,7 +90,7 @@ int etudiant_ajouter(sqlite3 *db, const Etudiant *e, char *err, size_t err_len) 
     sqlite3_bind_text(st, 2, e->nom,     -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 3, e->prenom,  -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 4, e->filiere, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int (st, 5, (e->niveau >= 1 && e->niveau <= 5) ? e->niveau : 1);
+    sqlite3_bind_int (st, 5, (e->niveau >= 1 && e->niveau <= 3) ? e->niveau : 1);
     sqlite3_bind_int (st, 6, e->est_fictif ? 1 : 0);
 
     int rc = sqlite3_step(st);
@@ -134,7 +134,7 @@ int etudiant_modifier(sqlite3 *db, const Etudiant *e, char *err, size_t err_len)
     sqlite3_bind_text(st, 2, e->nom,     -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 3, e->prenom,  -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 4, e->filiere, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int (st, 5, (e->niveau >= 1 && e->niveau <= 5) ? e->niveau : 1);
+    sqlite3_bind_int (st, 5, (e->niveau >= 1 && e->niveau <= 3) ? e->niveau : 1);
     sqlite3_bind_int (st, 6, e->id);
 
     int rc = sqlite3_step(st);

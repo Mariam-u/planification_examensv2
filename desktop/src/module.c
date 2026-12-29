@@ -27,7 +27,7 @@ int module_ajouter(sqlite3 *db, const Module *m, char *err, size_t err_len) {
 
     sqlite3_bind_text(st, 1, m->nom,     -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 2, m->filiere, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int (st, 3, (m->niveau   >= 1 && m->niveau   <= 5)   ? m->niveau   : 1);
+    sqlite3_bind_int (st, 3, (m->niveau   >= 1 && m->niveau   <= 3)   ? m->niveau   : 1);
     sqlite3_bind_int (st, 4, (m->semestre >= 1 && m->semestre <= 6)   ? m->semestre : 1);
     sqlite3_bind_int (st, 5, (m->duree    >= 30)                      ? m->duree    : 120);
 
@@ -57,7 +57,7 @@ int module_modifier(sqlite3 *db, const Module *m, char *err, size_t err_len) {
 
     sqlite3_bind_text(st, 1, m->nom,     -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 2, m->filiere, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int (st, 3, (m->niveau   >= 1 && m->niveau   <= 5) ? m->niveau   : 1);
+    sqlite3_bind_int (st, 3, (m->niveau   >= 1 && m->niveau   <= 3) ? m->niveau   : 1);
     sqlite3_bind_int (st, 4, (m->semestre >= 1 && m->semestre <= 6) ? m->semestre : 1);
     sqlite3_bind_int (st, 5, (m->duree    >= 30)                    ? m->duree    : 120);
     sqlite3_bind_int (st, 6, m->id);

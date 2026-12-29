@@ -431,7 +431,7 @@ static GtkWidget *creer_scroll_tableau(GtkWidget **listbox_out) {
 
 static const char *FILIERES_FILTRE[] = { "Toutes", "GI", "ID", "TDIA", "GC", "GEER", "GEE", "GM", NULL };
 static const char *FILIERES_ENSAH_CODES[] = { "GI", "ID", "TDIA", "GC", "GEER", "GEE", "GM", NULL };
-static const char *NIVEAUX_FILTRE[]  = { "Tous", "Niveau 1", "Niveau 2", "Niveau 3", "Niveau 4", "Niveau 5", NULL };
+static const char *NIVEAUX_FILTRE[]  = { "Tous", "1ère année (N1)", "2ème année (N2)", "3ème année (N3)", NULL };
 static const char *PERIODES_LISTE[]  = { "Tout le planning", "Par Jour", "Par Semaine", "Par Mois", NULL };
 
 /* ------------------------------------------------------------------ */
@@ -1208,7 +1208,7 @@ static GtkWidget *creer_page_filieres(AppUI *ui) {
     GtkWidget *ln = gtk_label_new("Niveau (1 à 3)");
     gtk_widget_add_css_class(ln, "field-label");
     gtk_widget_set_halign(ln, GTK_ALIGN_START);
-    ui->fil_etu_niveau = gtk_spin_button_new_with_range(1, 5, 1);
+    ui->fil_etu_niveau = gtk_spin_button_new_with_range(1, 3, 1);
 
     gtk_box_append(GTK_BOX(droite), lf); gtk_box_append(GTK_BOX(droite), ui->fil_etu_filiere);
     gtk_box_append(GTK_BOX(droite), ln); gtk_box_append(GTK_BOX(droite), ui->fil_etu_niveau);
@@ -1487,10 +1487,10 @@ static GtkWidget *creer_page_etudiants(AppUI *ui) {
     gtk_box_append(GTK_BOX(droite), lbl_f);
     gtk_box_append(GTK_BOX(droite), ui->etu_filiere);
 
-    GtkWidget *lbl_n = gtk_label_new("Niveau (1 à 5)");
+    GtkWidget *lbl_n = gtk_label_new("Niveau (1 à 3)");
     gtk_widget_add_css_class(lbl_n, "field-label");
     gtk_widget_set_halign(lbl_n, GTK_ALIGN_START);
-    ui->etu_niveau = gtk_spin_button_new_with_range(1, 5, 1);
+    ui->etu_niveau = gtk_spin_button_new_with_range(1, 3, 1);
     gtk_box_append(GTK_BOX(droite), lbl_n);
     gtk_box_append(GTK_BOX(droite), ui->etu_niveau);
 
@@ -1806,9 +1806,9 @@ static GtkWidget *creer_page_modules(AppUI *ui) {
     gtk_box_append(GTK_BOX(droite), lf);
     gtk_box_append(GTK_BOX(droite), ui->mod_filiere);
 
-    GtkWidget *ln = gtk_label_new("Niveau (1-5)"); gtk_widget_add_css_class(ln, "field-label");
+    GtkWidget *ln = gtk_label_new("Niveau (1-3)"); gtk_widget_add_css_class(ln, "field-label");
     gtk_widget_set_halign(ln, GTK_ALIGN_START);
-    ui->mod_niveau = gtk_spin_button_new_with_range(1, 5, 1);
+    ui->mod_niveau = gtk_spin_button_new_with_range(1, 3, 1);
     GtkWidget *ls = gtk_label_new("Semestre (1-6)"); gtk_widget_add_css_class(ls, "field-label");
     gtk_widget_set_halign(ls, GTK_ALIGN_START);
     ui->mod_semestre = gtk_spin_button_new_with_range(1, 6, 1);

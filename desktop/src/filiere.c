@@ -407,7 +407,7 @@ int filiere_importer_vrais_etudiants(sqlite3 *db, const char *code_filiere,
         copier_str(e.nom,     champs[1], MAX_NOM);
         copier_str(e.prenom,  champs[2], MAX_NOM);
         copier_str(e.filiere, code_filiere, MAX_FILIERE);
-        e.niveau = (n >= 4 && atoi(champs[3]) >= 1 && atoi(champs[3]) <= 5) ? atoi(champs[3]) : 1;
+        e.niveau = (n >= 4 && atoi(champs[3]) >= 1 && atoi(champs[3]) <= 3) ? atoi(champs[3]) : 1;
         e.est_fictif = 0;
 
         if (etudiant_ajouter(db, &e, err, sizeof(err)) > 0) ajoutes++;
