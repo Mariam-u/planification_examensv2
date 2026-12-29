@@ -384,7 +384,7 @@ int db_importer_dossier_texte(sqlite3 *db, const char *dossier_data,
     int total = nb_etu + nb_surv + nb_mod + nb_sal + nb_ins;
     if (resume && taille_resume > 0) {
         snprintf(resume, taille_resume,
-                 "Import termine : %d etudiants, %d surveillants, %d modules, %d salles, %d inscriptions.",
+                 "Import terminé : %d étudiant(s), %d surveillant(s), %d module(s), %d salle(s), %d inscription(s).",
                  nb_etu, nb_surv, nb_mod, nb_sal, nb_ins);
     }
     return total;

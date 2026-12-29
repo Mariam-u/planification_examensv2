@@ -1,3 +1,12 @@
 1;Amphi A;120
 2;Salle B1;40
 3;Salle B2;40
+4;Salle B3;40
+5;Salle B4;40
+6;Salle B5;40
+7;Amphi B;120
+8;Amphi C;80
+9;Salle C1;32
+10;Salle C2;32
+11;Labo Info 1;24
+12;Labo Info 2;24

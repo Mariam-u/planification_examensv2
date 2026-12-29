@@ -18,7 +18,7 @@
 #include "examen.h"
 
 #define STU_NAV_COUNT 6
-#define STU_CONSIGNES_STD "Presence 15 min avant l'epreuve • Carte d'etudiant et CNE obligatoires"
+#define STU_CONSIGNES_STD "Présence 15 min avant l'épreuve • Carte d'étudiant et CNE obligatoires"
 
 typedef enum StuPageId {
     STU_PAGE_DASHBOARD = 0,
@@ -53,6 +53,7 @@ typedef struct StuExamItem {
 
 typedef struct StuModuleItem {
     int  id;
+    int  id_examen;
     char nom[MAX_MODULE];
     char filiere[MAX_FILIERE];
     int  niveau;
@@ -63,6 +64,8 @@ typedef struct StuModuleItem {
     char date_exam[MAX_DATE];
     char heure_debut[MAX_HEURE];
     char nom_salle[MAX_SALLE];
+    char noms_surveillants[120];
+    int  numero_place;
 } StuModuleItem;
 
 struct EspaceEtudiantUI {
@@ -117,6 +120,7 @@ struct EspaceEtudiantUI {
     GtkWidget   *page_emploi_box;
     GtkWidget   *page_examens_list;
     GtkWidget   *page_examens_count;
+    GtkSizeGroup *ex_sg[7];
     GtkWidget   *page_salles_list_box;
     GtkWidget   *salle_drawing_area;
     GtkWidget   *salle_info_lbl;
@@ -124,6 +128,9 @@ struct EspaceEtudiantUI {
     StuExamItem  salle_sel_exam;
     int          has_salle_sel;
     GtkWidget   *page_modules_flow;
+    GtkWidget   *mod_kpi_actifs;
+    GtkWidget   *mod_kpi_heures;
+    GtkWidget   *mod_kpi_inscr;
     GtkWidget   *page_notifs_box;
 
     /* Page Profil */
@@ -256,8 +263,8 @@ static int date_jour_semaine_index(const char *iso) {
 
 static const char *NOM_MOIS_FR(int m) {
     static const char *MOIS[12] = {
-        "Janvier", "Fevrier", "Mars", "Avril", "Mai", "Juin",
-        "Juillet", "Aout", "Septembre", "Octobre", "Novembre", "Decembre"
+        "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+        "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
     };
     if (m < 1 || m > 12) return "";
     return MOIS[m - 1];
@@ -265,8 +272,8 @@ static const char *NOM_MOIS_FR(int m) {
 
 static const char *NOM_MOIS_COURT_FR(int m) {
     static const char *MOIS[12] = {
-        "janv.", "fev.", "mars", "avr.", "mai", "juin",
-        "juil.", "aout", "sept.", "oct.", "nov.", "dec."
+        "janv.", "févr.", "mars", "avr.", "mai", "juin",
+        "juil.", "août", "sept.", "oct.", "nov.", "déc."
     };
     if (m < 1 || m > 12) return "";
     return MOIS[m - 1];
@@ -345,13 +352,13 @@ static void charger_nom_filiere(sqlite3 *db, const char *code, char *out, size_t
 static int calculer_numero_place(sqlite3 *db, const Etudiant *etu,
                                  int id_module, const char *filiere,
                                  int niveau, int capacite_salle) {
+    (void)id_module;
     if (db == NULL || etu == NULL || etu->id <= 0) return 1;
     int cap = (capacite_salle > 0) ? capacite_salle : 40;
 
     const char *sql =
         "SELECT COUNT(*) FROM etudiants e "
-        "WHERE (EXISTS (SELECT 1 FROM inscriptions i WHERE i.id_module = ? AND i.id_etudiant = e.id) "
-        "       OR (e.filiere = ? AND e.niveau = ?)) "
+        "WHERE e.filiere = ? AND e.niveau = ? "
         "  AND ("
         "    LOWER(e.nom) < LOWER(?) "
         "    OR (LOWER(e.nom) = LOWER(?) AND LOWER(e.prenom) < LOWER(?)) "
@@ -361,15 +368,14 @@ static int calculer_numero_place(sqlite3 *db, const Etudiant *etu,
     sqlite3_stmt *st = NULL;
     int rang_avant = 0;
     if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) == SQLITE_OK) {
-        sqlite3_bind_int (st, 1, id_module);
-        sqlite3_bind_text(st, 2, filiere,     -1, SQLITE_TRANSIENT);
-        sqlite3_bind_int (st, 3, niveau);
+        sqlite3_bind_text(st, 1, filiere,     -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int (st, 2, niveau);
+        sqlite3_bind_text(st, 3, etu->nom,    -1, SQLITE_TRANSIENT);
         sqlite3_bind_text(st, 4, etu->nom,    -1, SQLITE_TRANSIENT);
-        sqlite3_bind_text(st, 5, etu->nom,    -1, SQLITE_TRANSIENT);
-        sqlite3_bind_text(st, 6, etu->prenom, -1, SQLITE_TRANSIENT);
-        sqlite3_bind_text(st, 7, etu->nom,    -1, SQLITE_TRANSIENT);
-        sqlite3_bind_text(st, 8, etu->prenom, -1, SQLITE_TRANSIENT);
-        sqlite3_bind_int (st, 9, etu->id);
+        sqlite3_bind_text(st, 5, etu->prenom, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(st, 6, etu->nom,    -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(st, 7, etu->prenom, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int (st, 8, etu->id);
         if (sqlite3_step(st) == SQLITE_ROW) {
             rang_avant = sqlite3_column_int(st, 0);
         }
@@ -394,17 +400,15 @@ static int charger_examens_etudiant(EspaceEtudiantUI *st_ui, StuExamItem *out, i
         "FROM examens ex "
         "JOIN modules m ON m.id = ex.id_module "
         "JOIN salles  s ON s.id = ex.id_salle "
-        "WHERE EXISTS (SELECT 1 FROM inscriptions i WHERE i.id_module = m.id AND i.id_etudiant = ?) "
-        "   OR (m.filiere = ? AND m.niveau = ?) "
+        "WHERE m.filiere = ? AND m.niveau = ? "
         "ORDER BY ex.date_exam ASC, ex.heure_debut ASC, m.nom ASC;";
 
     sqlite3_stmt *st = NULL;
     if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK) return 0;
 
     sqlite3_bind_int (st, 1, st_ui->etudiant.id);
-    sqlite3_bind_int (st, 2, st_ui->etudiant.id);
-    sqlite3_bind_text(st, 3, st_ui->etudiant.filiere, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int (st, 4, st_ui->etudiant.niveau);
+    sqlite3_bind_text(st, 2, st_ui->etudiant.filiere, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int (st, 3, st_ui->etudiant.niveau);
 
     int count = 0;
     while (sqlite3_step(st) == SQLITE_ROW && count < max_items) {
@@ -453,7 +457,7 @@ static int charger_examens_etudiant(EspaceEtudiantUI *st_ui, StuExamItem *out, i
             sqlite3_finalize(ss);
         }
         if (it->noms_surveillants[0] == '\0')
-            stu_copier(it->noms_surveillants, "A confirmer", sizeof(it->noms_surveillants));
+            stu_copier(it->noms_surveillants, "À confirmer", sizeof(it->noms_surveillants));
 
         count++;
     }
@@ -471,21 +475,21 @@ static int charger_modules_etudiant(EspaceEtudiantUI *st_ui, StuModuleItem *out,
         "  (SELECT COUNT(*) FROM inscriptions i2 WHERE i2.id_module = m.id) AS nb_ins, "
         "  CASE WHEN EXISTS (SELECT 1 FROM inscriptions i WHERE i.id_module = m.id AND i.id_etudiant = ?) "
         "       THEN 1 ELSE 0 END AS est_ins, "
+        "  COALESCE((SELECT ex.id          FROM examens ex WHERE ex.id_module = m.id ORDER BY ex.date_exam ASC LIMIT 1), 0), "
         "  COALESCE((SELECT ex.date_exam   FROM examens ex WHERE ex.id_module = m.id ORDER BY ex.date_exam ASC LIMIT 1), ''), "
         "  COALESCE((SELECT ex.heure_debut FROM examens ex WHERE ex.id_module = m.id ORDER BY ex.date_exam ASC LIMIT 1), ''), "
-        "  COALESCE((SELECT s.nom FROM examens ex JOIN salles s ON s.id = ex.id_salle WHERE ex.id_module = m.id ORDER BY ex.date_exam ASC LIMIT 1), '') "
+        "  COALESCE((SELECT s.nom FROM examens ex JOIN salles s ON s.id = ex.id_salle WHERE ex.id_module = m.id ORDER BY ex.date_exam ASC LIMIT 1), ''), "
+        "  COALESCE((SELECT s.capacite FROM examens ex JOIN salles s ON s.id = ex.id_salle WHERE ex.id_module = m.id ORDER BY ex.date_exam ASC LIMIT 1), 40) "
         "FROM modules m "
-        "WHERE EXISTS (SELECT 1 FROM inscriptions i WHERE i.id_module = m.id AND i.id_etudiant = ?) "
-        "   OR (m.filiere = ? AND m.niveau = ?) "
+        "WHERE m.filiere = ? AND m.niveau = ? "
         "ORDER BY est_ins DESC, m.semestre ASC, m.nom ASC;";
 
     sqlite3_stmt *st = NULL;
     if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK) return 0;
 
     sqlite3_bind_int (st, 1, st_ui->etudiant.id);
-    sqlite3_bind_int (st, 2, st_ui->etudiant.id);
-    sqlite3_bind_text(st, 3, st_ui->etudiant.filiere, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int (st, 4, st_ui->etudiant.niveau);
+    sqlite3_bind_text(st, 2, st_ui->etudiant.filiere, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int (st, 3, st_ui->etudiant.niveau);
 
     int count = 0;
     while (sqlite3_step(st) == SQLITE_ROW && count < max_items) {
@@ -499,9 +503,29 @@ static int charger_modules_etudiant(EspaceEtudiantUI *st_ui, StuModuleItem *out,
         m->duree       = sqlite3_column_int(st, 5);
         m->nb_inscrits = sqlite3_column_int(st, 6);
         m->est_inscrit = sqlite3_column_int(st, 7);
-        stu_copier(m->date_exam,   (const char *)sqlite3_column_text(st, 8), MAX_DATE);
-        stu_copier(m->heure_debut, (const char *)sqlite3_column_text(st, 9), MAX_HEURE);
-        stu_copier(m->nom_salle,   (const char *)sqlite3_column_text(st, 10), MAX_SALLE);
+        m->id_examen   = sqlite3_column_int(st, 8);
+        stu_copier(m->date_exam,   (const char *)sqlite3_column_text(st, 9), MAX_DATE);
+        stu_copier(m->heure_debut, (const char *)sqlite3_column_text(st, 10), MAX_HEURE);
+        stu_copier(m->nom_salle,   (const char *)sqlite3_column_text(st, 11), MAX_SALLE);
+        int cap_s      = sqlite3_column_int(st, 12);
+        if (m->id_examen > 0) {
+            m->numero_place = calculer_numero_place(db, &st_ui->etudiant, m->id, m->filiere, m->niveau, cap_s);
+            sqlite3_stmt *ss = NULL;
+            if (sqlite3_prepare_v2(db,
+                    "SELECT sv.prenom || ' ' || sv.nom FROM examen_surveillants es "
+                    "JOIN surveillants sv ON sv.id = es.id_surveillant "
+                    "WHERE es.id_examen = ? ORDER BY sv.nom ASC LIMIT 1;",
+                    -1, &ss, NULL) == SQLITE_OK) {
+                sqlite3_bind_int(ss, 1, m->id_examen);
+                if (sqlite3_step(ss) == SQLITE_ROW) {
+                    stu_copier(m->noms_surveillants, (const char *)sqlite3_column_text(ss, 0),
+                               sizeof(m->noms_surveillants));
+                }
+                sqlite3_finalize(ss);
+            }
+        }
+        if (m->noms_surveillants[0] == '\0')
+            stu_copier(m->noms_surveillants, "Équipe ENSAH", sizeof(m->noms_surveillants));
         count++;
     }
     sqlite3_finalize(st);
@@ -557,7 +581,7 @@ static void on_stu_root_destroy(GtkWidget *w, gpointer data) {
 static void mettre_a_jour_texte_compte_rebours(EspaceEtudiantUI *st_ui) {
     if (st_ui == NULL || st_ui->next_countdown_lbl == NULL) return;
     if (!st_ui->has_next_exam) {
-        gtk_label_set_text(GTK_LABEL(st_ui->next_countdown_lbl), "Termine");
+        gtk_label_set_text(GTK_LABEL(st_ui->next_countdown_lbl), "Terminé");
         return;
     }
 
@@ -618,13 +642,13 @@ static void actualiser_bandeau_prochain_examen(EspaceEtudiantUI *st_ui,
         stu_arreter_timer_compte_rebours(st_ui);
 
         gtk_label_set_text(GTK_LABEL(st_ui->next_badge_lbl), "BILAN EXAMENS");
-        gtk_label_set_text(GTK_LABEL(st_ui->next_countdown_lbl), "Session terminee");
+        gtk_label_set_text(GTK_LABEL(st_ui->next_countdown_lbl), "Session terminée");
         gtk_label_set_text(GTK_LABEL(st_ui->next_title_lbl),
                            (nb_exams > 0)
-                           ? "Tous vos examens programmes sont termines."
-                           : "Aucun examen a venir pour votre promotion.");
+                           ? "Tous vos examens programmés sont terminés."
+                           : "Aucun examen à venir pour votre promotion.");
         gtk_label_set_text(GTK_LABEL(st_ui->next_meta_lbl),
-                           "Consultez vos modules ou votre emploi du temps pour plus de details.");
+                           "Consultez vos modules ou votre emploi du temps pour plus de détails.");
         gtk_label_set_text(GTK_LABEL(st_ui->next_place_lbl), "");
         gtk_widget_set_visible(st_ui->next_place_lbl, FALSE);
         gtk_widget_set_visible(st_ui->next_plan_btn, FALSE);
@@ -638,14 +662,14 @@ static void actualiser_bandeau_prochain_examen(EspaceEtudiantUI *st_ui,
     gtk_label_set_text(GTK_LABEL(st_ui->next_title_lbl), prochain->nom_module);
 
     char meta[192];
-    snprintf(meta, sizeof(meta), "Le %s  •  %s - %s (%d min)  •  Salle : %s",
+    snprintf(meta, sizeof(meta), "Le %s  •  %s – %s (%d min)  •  %s",
              prochain->date_exam, prochain->heure_debut, prochain->heure_fin,
              prochain->duree, prochain->nom_salle);
     gtk_label_set_text(GTK_LABEL(st_ui->next_meta_lbl), meta);
 
     char pl[96];
-    snprintf(pl, sizeof(pl), "Place N° %d  (Rangee %d)",
-             prochain->numero_place, prochain->rangee);
+    snprintf(pl, sizeof(pl), "%s  •  Place N° %d (Rangée %d)",
+             prochain->nom_salle, prochain->numero_place, prochain->rangee);
     gtk_label_set_text(GTK_LABEL(st_ui->next_place_lbl), pl);
     gtk_widget_set_visible(st_ui->next_place_lbl, TRUE);
     gtk_widget_set_visible(st_ui->next_plan_btn, TRUE);
@@ -687,9 +711,9 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     if (st_ui == NULL || !st_ui->has_salle_sel) {
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 13.0);
-        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
+        cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
         cairo_move_to(cr, 24.0, h / 2.0);
-        cairo_show_text(cr, "Selectionnez un examen pour afficher le plan de la salle.");
+        cairo_show_text(cr, "Sélectionnez un examen pour afficher le plan de la salle.");
         return;
     }
 
@@ -700,7 +724,7 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     int rows      = (cap + cols - 1) / cols;
     int demi_cols = cols / 2;
 
-    /* 1. Tableau / Estrade en haut (#DBEAFE / #CBD5E1) */
+    /* 1. Tableau / Estrade en haut (#EAF2FC / texte #234E87) */
     double pad_x    = 44.0;
     double estrade_w = w - 2.0 * pad_x;
     if (estrade_w > 460.0) estrade_w = 460.0;
@@ -709,15 +733,15 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double estrade_h = 34.0;
 
     cairo_rounded_rect(cr, estrade_x, estrade_y, estrade_w, estrade_h, 10.0);
-    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
+    cairo_set_source_rgb(cr, 0.918, 0.949, 0.988); /* #EAF2FC */
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
-    cairo_set_line_width(cr, 1.4);
+    cairo_set_source_rgb(cr, 0.839, 0.894, 0.961); /* #D6E4F5 */
+    cairo_set_line_width(cr, 1.2);
     cairo_stroke(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 11.5);
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_text_extents_t te;
     const char *lbl_est = "TABLEAU  /  ESTRADE";
     cairo_text_extents(cr, lbl_est, &te);
@@ -748,14 +772,14 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double start_x      = pad_x + (avail_w - grid_total_w) / 2.0;
     if (start_x < 36.0) start_x = 36.0;
 
-    /* Étiquettes d'allée centrale */
+    /* Étiquette d'allée centrale */
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
+    cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
     double aisle_cx = start_x + demi_cols * (cell_w + gap_x) - gap_x / 2.0 + aisle_w / 2.0;
-    cairo_text_extents(cr, "Allee", &te);
+    cairo_text_extents(cr, "Allée", &te);
     cairo_move_to(cr, aisle_cx - te.width / 2.0, top_y - 7.0);
-    cairo_show_text(cr, "Allee");
+    cairo_show_text(cr, "Allée");
 
     for (int r = 0; r < rows; r++) {
         double y = top_y + r * (cell_h + gap_y);
@@ -765,7 +789,7 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
         snprintf(rbuf, sizeof(rbuf), "R%d", r + 1);
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
         cairo_set_font_size(cr, 10.0);
-        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
+        cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
         cairo_move_to(cr, start_x - 26.0, y + cell_h / 2.0 + 3.5);
         cairo_show_text(cr, rbuf);
 
@@ -778,24 +802,24 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
             int est_moi = (num == ma_place);
 
             if (est_moi) {
-                /* Halo bleu glacier autour de la place attribuée */
+                /* Halo doux autour de la place attribuée */
                 cairo_rounded_rect(cr, x - 3.0, y - 3.0, cell_w + 6.0, cell_h + 6.0, 9.0);
-                cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
+                cairo_set_source_rgb(cr, 0.918, 0.949, 0.988); /* #EAF2FC */
                 cairo_fill(cr);
 
-                /* Place de l'étudiant connecté : #1B4F9C + contour épais #0B2545 */
+                /* Place de l'étudiant connecté : #234E87 + contour #17355D */
                 cairo_rounded_rect(cr, x, y, cell_w, cell_h, 7.0);
-                cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+                cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
                 cairo_fill_preserve(cr);
-                cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
-                cairo_set_line_width(cr, 2.2);
+                cairo_set_source_rgb(cr, 0.090, 0.208, 0.365); /* #17355D */
+                cairo_set_line_width(cr, 1.8);
                 cairo_stroke(cr);
             } else {
-                /* Place libre / autre : #F1F5F9 + bordure #CBD5E1 */
+                /* Place libre / autre : #F8FAFC + bordure #DCE4EE */
                 cairo_rounded_rect(cr, x, y, cell_w, cell_h, 7.0);
-                cairo_set_source_rgb(cr, 0.945, 0.961, 0.976); /* #F1F5F9 */
+                cairo_set_source_rgb(cr, 0.973, 0.980, 0.988); /* #F8FAFC */
                 cairo_fill_preserve(cr);
-                cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
+                cairo_set_source_rgb(cr, 0.863, 0.894, 0.933); /* #DCE4EE */
                 cairo_set_line_width(cr, 1.0);
                 cairo_stroke(cr);
             }
@@ -806,7 +830,7 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
                                    est_moi ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
             cairo_set_font_size(cr, (cell_h < 22.0) ? 9.0 : 10.5);
             if (est_moi) cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);       /* #FFFFFF */
-            else         cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
+            else         cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
             cairo_text_extents(cr, nbuf, &te);
             cairo_move_to(cr, x + (cell_w - te.width) / 2.0 - te.x_bearing,
                           y + (cell_h + te.height) / 2.0 - 0.5);
@@ -819,30 +843,30 @@ static void dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double lx    = 28.0;
 
     cairo_rounded_rect(cr, lx, leg_y, 16.0, 14.0, 4.0);
-    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
-    cairo_set_line_width(cr, 1.5);
+    cairo_set_source_rgb(cr, 0.090, 0.208, 0.365); /* #17355D */
+    cairo_set_line_width(cr, 1.3);
     cairo_stroke(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 11.0);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
     char leg1[64];
-    snprintf(leg1, sizeof(leg1), "Votre place attribuee (N° %d)", ma_place);
+    snprintf(leg1, sizeof(leg1), "Votre place attribuée (N° %d)", ma_place);
     cairo_move_to(cr, lx + 24.0, leg_y + 11.0);
     cairo_show_text(cr, leg1);
 
     double lx2 = lx + 235.0;
     cairo_rounded_rect(cr, lx2, leg_y, 16.0, 14.0, 4.0);
-    cairo_set_source_rgb(cr, 0.945, 0.961, 0.976); /* #F1F5F9 */
+    cairo_set_source_rgb(cr, 0.973, 0.980, 0.988); /* #F8FAFC */
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
+    cairo_set_source_rgb(cr, 0.863, 0.894, 0.933); /* #DCE4EE */
     cairo_set_line_width(cr, 1.0);
     cairo_stroke(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
-    cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
+    cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
     cairo_move_to(cr, lx2 + 24.0, leg_y + 11.0);
     cairo_show_text(cr, "Autres places");
 }
@@ -855,7 +879,7 @@ static void selectionner_examen_salle(EspaceEtudiantUI *st_ui, const StuExamItem
     if (st_ui->salle_info_lbl != NULL) {
         char inf[256];
         snprintf(inf, sizeof(inf),
-                 "Salle : %s (%d places)  •  Rangee : R%d  •  Place N° %d  •  %s (%s - %s)",
+                 "Salle : %s (%d places)  •  Rangée : R%d  •  Place N° %d  •  %s (%s – %s)",
                  ex->nom_salle, ex->capacite_salle, ex->rangee,
                  ex->numero_place, ex->nom_module, ex->date_exam, ex->heure_debut);
         gtk_label_set_text(GTK_LABEL(st_ui->salle_info_lbl), inf);
@@ -863,7 +887,7 @@ static void selectionner_examen_salle(EspaceEtudiantUI *st_ui, const StuExamItem
     if (st_ui->salle_legende_lbl != NULL) {
         char leg[256];
         snprintf(leg, sizeof(leg),
-                 "Placement confirme : Salle %s | Rangee R%d | Numero de place %d — %s",
+                 "Placement confirmé : Salle %s | Rangée R%d | Numéro de place %d — %s",
                  ex->nom_salle, ex->rangee, ex->numero_place, STU_CONSIGNES_STD);
         gtk_label_set_text(GTK_LABEL(st_ui->salle_legende_lbl), leg);
     }
@@ -939,7 +963,7 @@ static int exporter_planning_ics(EspaceEtudiantUI *st_ui, const char *chemin) {
         fprintf(f, " (%s N%d)\r\n", exams[k].filiere, exams[k].niveau);
 
         char loc[128];
-        snprintf(loc, sizeof(loc), "%s - Place N° %d (Rangee R%d)",
+        snprintf(loc, sizeof(loc), "%s - Place N° %d (Rangée R%d)",
                  exams[k].nom_salle, exams[k].numero_place, exams[k].rangee);
         fprintf(f, "LOCATION:");
         ics_ecrire_echappe(f, loc);
@@ -947,7 +971,7 @@ static int exporter_planning_ics(EspaceEtudiantUI *st_ui, const char *chemin) {
 
         char desc[512];
         snprintf(desc, sizeof(desc),
-                 "Etudiant: %s %s (%s)\nDuree: %d min\nSurveillant(s): %s\nConsignes: %s",
+                 "Étudiant : %s %s (%s)\nDurée : %d min\nSurveillant(s) : %s\nConsignes : %s",
                  st_ui->etudiant.prenom, st_ui->etudiant.nom, st_ui->etudiant.cne,
                  exams[k].duree, exams[k].noms_surveillants, STU_CONSIGNES_STD);
         fprintf(f, "DESCRIPTION:");
@@ -963,8 +987,8 @@ static int exporter_planning_ics(EspaceEtudiantUI *st_ui, const char *chemin) {
 }
 
 static void pdf_dessiner_entete(cairo_t *cr, double W, int page, const char *date_gen) {
-    /* Bandeau supérieur ENSAH Bleu Marine (#0B2545) */
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+    /* Bandeau supérieur ENSAH Bleu Royal (#234E87) */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_rectangle(cr, 0, 0, W, 68.0);
     cairo_fill(cr);
 
@@ -976,12 +1000,12 @@ static void pdf_dessiner_entete(cairo_t *cr, double W, int page, const char *dat
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
+    cairo_set_source_rgb(cr, 0.918, 0.949, 0.988); /* #EAF2FC */
     cairo_move_to(cr, 36.0, 50.0);
-    cairo_show_text(cr, "Ecole Nationale des Sciences Appliquees d'Al Hoceima • Document officiel");
+    cairo_show_text(cr, "École Nationale des Sciences Appliquées d'Al Hoceima • Document officiel");
 
     /* Pied de page */
-    cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
+    cairo_set_source_rgb(cr, 0.902, 0.925, 0.949); /* #E6ECF2 */
     cairo_set_line_width(cr, 0.8);
     cairo_move_to(cr, 36.0, 804.0);
     cairo_line_to(cr, W - 36.0, 804.0);
@@ -989,9 +1013,9 @@ static void pdf_dessiner_entete(cairo_t *cr, double W, int page, const char *dat
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 8.5);
-    cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
+    cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
     char foot[128];
-    snprintf(foot, sizeof(foot), "Genere le %s • ENSAH PlanifExamens Pro", date_gen);
+    snprintf(foot, sizeof(foot), "Généré le %s • ENSAH PlanifExamens Pro", date_gen);
     cairo_move_to(cr, 36.0, 820.0);
     cairo_show_text(cr, foot);
 
@@ -1004,7 +1028,7 @@ static void pdf_dessiner_entete(cairo_t *cr, double W, int page, const char *dat
 static void pdf_dessiner_entete_tableau(cairo_t *cr, double y, double W) {
     double x = 36.0;
     double tw = W - 72.0;
-    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_rectangle(cr, x, y, tw, 24.0);
     cairo_fill(cr);
 
@@ -1059,20 +1083,20 @@ static int exporter_convocation_pdf(EspaceEtudiantUI *st_ui, const char *chemin)
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 10.5);
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_move_to(cr, 50.0, box_y + 20.0);
-    cairo_show_text(cr, "IDENTITE DU CANDIDAT");
+    cairo_show_text(cr, "IDENTITÉ DU CANDIDAT");
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 9.8);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
 
     char l1[160], l2[160], l3[160];
-    snprintf(l1, sizeof(l1), "Nom : %s          Prenom : %s          CNE : %s",
+    snprintf(l1, sizeof(l1), "Nom : %s          Prénom : %s          CNE : %s",
              st_ui->etudiant.nom, st_ui->etudiant.prenom, st_ui->etudiant.cne);
-    snprintf(l2, sizeof(l2), "Filiere : %s (%s)          Niveau : Niveau %d",
+    snprintf(l2, sizeof(l2), "Filière : %s (%s)          Niveau : Niveau %d",
              st_ui->etudiant.filiere, st_ui->filiere_nom_complet, st_ui->etudiant.niveau);
-    snprintf(l3, sizeof(l3), "Nombre total d'epreuves programmees : %d", nb);
+    snprintf(l3, sizeof(l3), "Nombre total d'épreuves programmées : %d", nb);
 
     cairo_move_to(cr, 50.0, box_y + 42.0); cairo_show_text(cr, l1);
     cairo_move_to(cr, 50.0, box_y + 60.0); cairo_show_text(cr, l2);
@@ -1082,20 +1106,20 @@ static int exporter_convocation_pdf(EspaceEtudiantUI *st_ui, const char *chemin)
     double y = box_y + box_h + 22.0;
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 11.0);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
     cairo_move_to(cr, 36.0, y);
-    cairo_show_text(cr, "CALENDRIER OFFICIEL DES EPREUVES");
+    cairo_show_text(cr, "CALENDRIER OFFICIEL DES ÉPREUVES");
     y += 10.0;
 
     pdf_dessiner_entete_tableau(cr, y, W);
     y += 24.0;
 
     if (nb == 0) {
-        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
+        cairo_set_source_rgb(cr, 0.392, 0.455, 0.545);
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 10.0);
         cairo_move_to(cr, 44.0, y + 22.0);
-        cairo_show_text(cr, "Aucun examen programme pour le moment.");
+        cairo_show_text(cr, "Aucun examen programmé pour le moment.");
         y += 36.0;
     } else {
         static const double COL_X[5] = { 44.0, 118.0, 206.0, 412.0, 502.0 };
@@ -1110,10 +1134,10 @@ static int exporter_convocation_pdf(EspaceEtudiantUI *st_ui, const char *chemin)
             }
 
             if (k % 2 == 0) cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
-            else            cairo_set_source_rgb(cr, 0.945, 0.961, 0.976); /* #F1F5F9 */
+            else            cairo_set_source_rgb(cr, 0.965, 0.973, 0.984); /* #F6F8FB */
             cairo_rectangle(cr, 36.0, y, W - 72.0, 23.0);
             cairo_fill_preserve(cr);
-            cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
+            cairo_set_source_rgb(cr, 0.902, 0.925, 0.949); /* #E6ECF2 */
             cairo_set_line_width(cr, 0.6);
             cairo_stroke(cr);
 
@@ -1125,7 +1149,7 @@ static int exporter_convocation_pdf(EspaceEtudiantUI *st_ui, const char *chemin)
 
             cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
             cairo_set_font_size(cr, 8.8);
-            cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
+            cairo_set_source_rgb(cr, 0.086, 0.125, 0.200);
 
             cairo_move_to(cr, COL_X[0], y + 15.0); cairo_show_text(cr, exams[k].date_exam);
             cairo_move_to(cr, COL_X[1], y + 15.0); cairo_show_text(cr, hor);
@@ -1133,7 +1157,7 @@ static int exporter_convocation_pdf(EspaceEtudiantUI *st_ui, const char *chemin)
             cairo_move_to(cr, COL_X[2], y + 15.0); cairo_show_text(cr, mod_t);
             cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
             cairo_move_to(cr, COL_X[3], y + 15.0); cairo_show_text(cr, sal_t);
-            cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+            cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
             cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
             cairo_move_to(cr, COL_X[4], y + 15.0); cairo_show_text(cr, pl_t);
 
@@ -1152,23 +1176,23 @@ static int exporter_convocation_pdf(EspaceEtudiantUI *st_ui, const char *chemin)
     }
 
     cairo_rounded_rect(cr, 36.0, y, W - 72.0, 52.0, 8.0);
-    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
+    cairo_set_source_rgb(cr, 0.918, 0.949, 0.988); /* #EAF2FC */
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_set_line_width(cr, 1.0);
     cairo_stroke(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 9.2);
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_move_to(cr, 48.0, y + 19.0);
     cairo_show_text(cr, "Consignes aux candidats :");
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 8.8);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200);
     cairo_move_to(cr, 48.0, y + 36.0);
-    cairo_show_text(cr, STU_CONSIGNES_STD " • Respecter la place attribuee.");
+    cairo_show_text(cr, STU_CONSIGNES_STD " • Respecter la place attribuée.");
 
     cairo_show_page(cr);
     cairo_destroy(cr);
@@ -1192,12 +1216,12 @@ static void on_stu_export_save_done(GObject *src, GAsyncResult *res, gpointer da
 
         GtkAlertDialog *dlg = gtk_alert_dialog_new(
             "%s",
-            ok ? (ctx->est_pdf ? "Convocation PDF exportee" : "Planning iCalendar (.ics) exporte")
-               : "Echec de l'export");
+            ok ? (ctx->est_pdf ? "Convocation PDF exportée" : "Planning iCalendar (.ics) exporté")
+               : "Échec de l'export");
         char detail[512];
         snprintf(detail, sizeof(detail),
-                 ok ? "Fichier enregistre avec succes :\n%s"
-                    : "Impossible d'ecrire dans le fichier :\n%s",
+                 ok ? "Fichier enregistré avec succès :\n%s"
+                    : "Impossible d'écrire dans le fichier :\n%s",
                  path);
         gtk_alert_dialog_set_detail(dlg, detail);
         gtk_alert_dialog_show(dlg, GTK_WINDOW(ctx->st_ui->app_ui->fenetre));
@@ -1213,7 +1237,7 @@ static void lancer_export_etudiant(EspaceEtudiantUI *st_ui, int est_pdf) {
     if (st_ui == NULL || st_ui->app_ui == NULL) return;
     GtkFileDialog *dlg = gtk_file_dialog_new();
     gtk_file_dialog_set_title(dlg, est_pdf
-        ? "Telecharger ma convocation officielle (.pdf)"
+        ? "Télécharger ma convocation officielle (.pdf)"
         : "Exporter mon planning (.ics)");
 
     char init_name[96];
@@ -1281,9 +1305,9 @@ static void afficher_detail_examen_dialog(EspaceEtudiantUI *st_ui, const StuExam
     char detail[512];
     snprintf(detail, sizeof(detail),
              "Date : %s\n"
-             "Horaire : %s - %s (%d min)\n"
+             "Horaire : %s – %s (%d min)\n"
              "Salle : %s (%d places)\n"
-             "Votre placement : Place N° %d (Rangee R%d)\n"
+             "Votre placement : Place N° %d (Rangée R%d)\n"
              "Surveillant(s) : %s\n"
              "Consignes : %s",
              ex->date_exam, ex->heure_debut, ex->heure_fin, ex->duree,
@@ -1535,7 +1559,7 @@ static void remplir_grille_hebdomadaire(EspaceEtudiantUI *st_ui,
     memset(occupe, 0, sizeof(occupe));
 
     static const char *PASTEL_CLS[4] = {
-        "stu-pastel-sage", "stu-pastel-soft", "stu-pastel-lav", "stu-pastel-peach"
+        "stu-pastel-blue", "stu-pastel-lav", "stu-pastel-mint", "stu-pastel-sand"
     };
 
     int carte_idx = 0;
@@ -1650,7 +1674,7 @@ static void remplir_modules_dashboard(EspaceEtudiantUI *st_ui,
     stu_vider_flowbox(st_ui->dash_modules_flow);
 
     if (nb_mods == 0) {
-        GtkWidget *vide = gtk_label_new("Aucun module affecte a votre profil.");
+        GtkWidget *vide = gtk_label_new("Aucun module affecté à votre profil.");
         gtk_widget_add_css_class(vide, "muted");
         gtk_flow_box_append(GTK_FLOW_BOX(st_ui->dash_modules_flow), vide);
         return;
@@ -1756,19 +1780,25 @@ static void remplir_mini_calendrier(EspaceEtudiantUI *st_ui,
         GtkWidget *btn = gtk_button_new();
         gtk_widget_add_css_class(btn, "stu-cal-day");
         if (!dans_mois)  gtk_widget_add_css_class(btn, "out");
-        if (a_exam)      gtk_widget_add_css_class(btn, "has-exam");
         if (est_sel)     gtk_widget_add_css_class(btn, "selected");
 
         GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
         char ds[8];
         snprintf(ds, sizeof(ds), "%d", cd);
         GtkWidget *lbl = gtk_label_new(ds);
+        gtk_widget_add_css_class(lbl, "stu-cal-num");
         gtk_widget_add_css_class(lbl, "num-tabular");
+        gtk_widget_set_halign(lbl, GTK_ALIGN_CENTER);
         gtk_box_append(GTK_BOX(box), lbl);
 
         if (a_exam) {
+            static const char *DOT_CLS[4] = {
+                "stu-cal-dot", "stu-cal-dot-lav", "stu-cal-dot-mint", "stu-cal-dot-sand"
+            };
             GtkWidget *dot = gtk_label_new("•");
-            gtk_widget_add_css_class(dot, est_sel ? "stu-cal-dot-sel" : "stu-cal-dot");
+            gtk_widget_add_css_class(dot, "stu-cal-dot");
+            gtk_widget_add_css_class(dot, DOT_CLS[cd % 4]);
             gtk_box_append(GTK_BOX(box), dot);
         }
         gtk_button_set_child(GTK_BUTTON(btn), box);
@@ -1787,8 +1817,8 @@ static void remplir_timeline_prochains_examens(EspaceEtudiantUI *st_ui,
                                                const StuExamItem *exams, int nb_exams) {
     stu_vider_box(st_ui->timeline_box);
 
-    static const char *BAR_CLS[4] = {
-        "stu-tl-bar-1", "stu-tl-bar-2", "stu-tl-bar-3", "stu-tl-bar-4"
+    static const char *DOT_CLS[4] = {
+        "stu-tl-dot-1", "stu-tl-dot-2", "stu-tl-dot-3", "stu-tl-dot-4"
     };
 
     char derniere_date[MAX_DATE] = "";
@@ -1812,7 +1842,7 @@ static void remplir_timeline_prochains_examens(EspaceEtudiantUI *st_ui,
         }
 
         GtkWidget *btn = gtk_button_new();
-        gtk_widget_add_css_class(btn, "stu-tl-card");
+        gtk_widget_add_css_class(btn, "stu-tl-row");
 
         GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
         GtkWidget *heure = gtk_label_new(exams[k].heure_debut);
@@ -1820,15 +1850,21 @@ static void remplir_timeline_prochains_examens(EspaceEtudiantUI *st_ui,
         gtk_widget_add_css_class(heure, "num-tabular");
         gtk_widget_set_valign(heure, GTK_ALIGN_CENTER);
 
-        GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-        gtk_widget_add_css_class(bar, "stu-tl-bar");
-        gtk_widget_add_css_class(bar, BAR_CLS[affiches % 4]);
+        GtkWidget *dot = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_widget_add_css_class(dot, "stu-tl-dot");
+        gtk_widget_add_css_class(dot, DOT_CLS[affiches % 4]);
+        gtk_widget_set_valign(dot, GTK_ALIGN_CENTER);
 
-        GtkWidget *info = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+        GtkWidget *info = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
         gtk_widget_set_hexpand(info, TRUE);
 
+        GtkWidget *l_tit = gtk_label_new(exams[k].nom_module);
+        gtk_widget_add_css_class(l_tit, "stu-tl-title");
+        gtk_label_set_ellipsize(GTK_LABEL(l_tit), PANGO_ELLIPSIZE_END);
+        gtk_widget_set_halign(l_tit, GTK_ALIGN_START);
+
         char meta_s[128];
-        snprintf(meta_s, sizeof(meta_s), "%s • Place N° %d (%s-%s)",
+        snprintf(meta_s, sizeof(meta_s), "%s • Place N° %d (%s–%s)",
                  exams[k].nom_salle, exams[k].numero_place,
                  exams[k].heure_debut, exams[k].heure_fin);
         GtkWidget *l_meta = gtk_label_new(meta_s);
@@ -1837,16 +1873,11 @@ static void remplir_timeline_prochains_examens(EspaceEtudiantUI *st_ui,
         gtk_label_set_ellipsize(GTK_LABEL(l_meta), PANGO_ELLIPSIZE_END);
         gtk_widget_set_halign(l_meta, GTK_ALIGN_START);
 
-        GtkWidget *l_tit = gtk_label_new(exams[k].nom_module);
-        gtk_widget_add_css_class(l_tit, "stu-tl-title");
-        gtk_label_set_ellipsize(GTK_LABEL(l_tit), PANGO_ELLIPSIZE_END);
-        gtk_widget_set_halign(l_tit, GTK_ALIGN_START);
-
-        gtk_box_append(GTK_BOX(info), l_meta);
         gtk_box_append(GTK_BOX(info), l_tit);
+        gtk_box_append(GTK_BOX(info), l_meta);
 
         gtk_box_append(GTK_BOX(row), heure);
-        gtk_box_append(GTK_BOX(row), bar);
+        gtk_box_append(GTK_BOX(row), dot);
         gtk_box_append(GTK_BOX(row), info);
         gtk_button_set_child(GTK_BUTTON(btn), row);
 
@@ -1861,7 +1892,7 @@ static void remplir_timeline_prochains_examens(EspaceEtudiantUI *st_ui,
     }
 
     if (affiches == 0) {
-        GtkWidget *vide = gtk_label_new("Aucun examen trouve pour ces criteres.");
+        GtkWidget *vide = gtk_label_new("Aucun examen trouvé pour ces critères.");
         gtk_widget_add_css_class(vide, "muted");
         gtk_widget_set_halign(vide, GTK_ALIGN_START);
         gtk_box_append(GTK_BOX(st_ui->timeline_box), vide);
@@ -1879,11 +1910,13 @@ static void remplir_page_emploi(EspaceEtudiantUI *st_ui,
     if (nb_exams == 0) {
         GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
         gtk_widget_add_css_class(c, "card");
-        gtk_box_append(GTK_BOX(c), gtk_label_new("Aucun examen programme pour votre promotion pour le moment."));
+        gtk_widget_set_valign(c, GTK_ALIGN_START);
+        gtk_box_append(GTK_BOX(c), gtk_label_new("Aucun examen programmé pour votre promotion pour le moment."));
         gtk_box_append(GTK_BOX(st_ui->page_emploi_box), c);
         return;
     }
 
+    static const char *BADGE_CLS[4] = { "pill-blue", "pill-lav", "pill-mint", "pill-sand" };
     char dern_date[MAX_DATE] = "";
     GtkWidget *groupe_box = NULL;
 
@@ -1896,8 +1929,9 @@ static void remplir_page_emploi(EspaceEtudiantUI *st_ui,
             parse_iso_date(dern_date, &y, &m, &d);
             int dow = date_jour_semaine_index(dern_date);
 
-            groupe_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+            groupe_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
             gtk_widget_add_css_class(groupe_box, "card");
+            gtk_widget_set_valign(groupe_box, GTK_ALIGN_START);
 
             char hd[64];
             snprintf(hd, sizeof(hd), "%s %02d %s %04d",
@@ -1906,6 +1940,7 @@ static void remplir_page_emploi(EspaceEtudiantUI *st_ui,
             gtk_widget_add_css_class(lh, "section-title");
             gtk_widget_add_css_class(lh, "num-tabular");
             gtk_widget_set_halign(lh, GTK_ALIGN_START);
+            gtk_widget_set_margin_bottom(lh, 4);
             gtk_box_append(GTK_BOX(groupe_box), lh);
             gtk_box_append(GTK_BOX(st_ui->page_emploi_box), groupe_box);
         }
@@ -1914,9 +1949,10 @@ static void remplir_page_emploi(EspaceEtudiantUI *st_ui,
         gtk_widget_add_css_class(row, "stu-emploi-row");
 
         char hor[24];
-        snprintf(hor, sizeof(hor), "%s - %s", exams[k].heure_debut, exams[k].heure_fin);
+        snprintf(hor, sizeof(hor), "%s – %s", exams[k].heure_debut, exams[k].heure_fin);
         GtkWidget *badge = gtk_label_new(hor);
         gtk_widget_add_css_class(badge, "stu-badge-time");
+        gtk_widget_add_css_class(badge, BADGE_CLS[k % 4]);
         gtk_widget_add_css_class(badge, "num-tabular");
         gtk_widget_set_valign(badge, GTK_ALIGN_CENTER);
 
@@ -1928,7 +1964,7 @@ static void remplir_page_emploi(EspaceEtudiantUI *st_ui,
 
         char info_s[384];
         snprintf(info_s, sizeof(info_s),
-                 "Salle : %s (%d places)  |  Place N° %d (R%d)  |  Duree : %d min  |  Surveillant(s) : %s",
+                 "Salle : %s (%d places)  •  Place N° %d (Rangée R%d)  •  Durée : %d min  •  Surveillant(s) : %s",
                  exams[k].nom_salle, exams[k].capacite_salle,
                  exams[k].numero_place, exams[k].rangee,
                  exams[k].duree, exams[k].noms_surveillants);
@@ -1949,7 +1985,8 @@ static void remplir_page_examens(EspaceEtudiantUI *st_ui,
                                  const StuExamItem *exams, int nb_exams) {
     stu_vider_listbox(st_ui->page_examens_list);
     int affiches = 0;
-    static const int W[7] = { 0, 105, 85, 85, 75, 110, 95 };
+    static const int W[7] = { 0, 105, 80, 80, 80, 115, 105 };
+    static const char *DUR_CLS[3] = { "pill-blue", "pill-lav", "pill-mint" };
 
     for (int k = 0; k < nb_exams; k++) {
         if (!examen_correspond_filtre(&exams[k], st_ui->filtre_recherche)) continue;
@@ -1959,21 +1996,50 @@ static void remplir_page_examens(EspaceEtudiantUI *st_ui,
         snprintf(dur_s, sizeof(dur_s), "%d min", exams[k].duree);
         snprintf(pl_s,  sizeof(pl_s),  "N° %d (R%d)", exams[k].numero_place, exams[k].rangee);
 
-        const char *vals[7] = {
-            exams[k].nom_module, exams[k].date_exam,
-            exams[k].heure_debut, exams[k].heure_fin,
-            dur_s, exams[k].nom_salle, pl_s
-        };
-        for (int c = 0; c < 7; c++) {
-            GtkWidget *lbl = gtk_label_new(vals[c]);
+        GtkWidget *lmod = gtk_label_new(exams[k].nom_module);
+        gtk_label_set_xalign(GTK_LABEL(lmod), 0.0f);
+        gtk_label_set_ellipsize(GTK_LABEL(lmod), PANGO_ELLIPSIZE_END);
+        gtk_widget_set_hexpand(lmod, TRUE);
+        gtk_widget_add_css_class(lmod, "stu-mod-title");
+        if (st_ui->ex_sg[0]) gtk_size_group_add_widget(st_ui->ex_sg[0], lmod);
+        gtk_box_append(GTK_BOX(row), lmod);
+
+        const char *t_cols[3] = { exams[k].date_exam, exams[k].heure_debut, exams[k].heure_fin };
+        for (int c = 0; c < 3; c++) {
+            GtkWidget *lbl = gtk_label_new(t_cols[c]);
             gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
-            gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);
-            if (W[c] > 0) gtk_widget_set_size_request(lbl, W[c], -1);
-            else          gtk_widget_set_hexpand(lbl, TRUE);
-            if (c >= 1) gtk_widget_add_css_class(lbl, "num-tabular");
-            if (c == 0 || c == 6) gtk_widget_add_css_class(lbl, "stu-mod-title");
+            gtk_widget_set_size_request(lbl, W[c + 1], -1);
+            gtk_widget_add_css_class(lbl, "num-tabular");
+            if (st_ui->ex_sg[c + 1]) gtk_size_group_add_widget(st_ui->ex_sg[c + 1], lbl);
             gtk_box_append(GTK_BOX(row), lbl);
         }
+
+        GtkWidget *w_dur = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+        gtk_widget_set_size_request(w_dur, W[4], -1);
+        GtkWidget *pd = gtk_label_new(dur_s);
+        gtk_widget_add_css_class(pd, "pill-badge");
+        gtk_widget_add_css_class(pd, DUR_CLS[k % 3]);
+        gtk_widget_add_css_class(pd, "num-tabular");
+        gtk_box_append(GTK_BOX(w_dur), pd);
+        if (st_ui->ex_sg[4]) gtk_size_group_add_widget(st_ui->ex_sg[4], w_dur);
+        gtk_box_append(GTK_BOX(row), w_dur);
+
+        GtkWidget *lsal = gtk_label_new(exams[k].nom_salle);
+        gtk_label_set_xalign(GTK_LABEL(lsal), 0.0f);
+        gtk_widget_set_size_request(lsal, W[5], -1);
+        gtk_widget_add_css_class(lsal, "num-tabular");
+        if (st_ui->ex_sg[5]) gtk_size_group_add_widget(st_ui->ex_sg[5], lsal);
+        gtk_box_append(GTK_BOX(row), lsal);
+
+        GtkWidget *w_pl = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+        gtk_widget_set_size_request(w_pl, W[6], -1);
+        GtkWidget *ppl = gtk_label_new(pl_s);
+        gtk_widget_add_css_class(ppl, "pill-badge");
+        gtk_widget_add_css_class(ppl, "pill-royal");
+        gtk_widget_add_css_class(ppl, "num-tabular");
+        gtk_box_append(GTK_BOX(w_pl), ppl);
+        if (st_ui->ex_sg[6]) gtk_size_group_add_widget(st_ui->ex_sg[6], w_pl);
+        gtk_box_append(GTK_BOX(row), w_pl);
 
         GtkWidget *lb_row = gtk_list_box_row_new();
         gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(lb_row), row);
@@ -1981,9 +2047,10 @@ static void remplir_page_examens(EspaceEtudiantUI *st_ui,
         affiches++;
     }
 
-    char cnt[64];
-    snprintf(cnt, sizeof(cnt), "%d examen(s) programme(s) pour %s Niveau %d",
-             affiches, st_ui->etudiant.filiere, st_ui->etudiant.niveau);
+    char cnt[80];
+    snprintf(cnt, sizeof(cnt), "%d examen%s programmé%s pour %s Niveau %d",
+             affiches, affiches > 1 ? "s" : "", affiches > 1 ? "s" : "",
+             st_ui->etudiant.filiere, st_ui->etudiant.niveau);
     gtk_label_set_text(GTK_LABEL(st_ui->page_examens_count), cnt);
 }
 
@@ -1994,7 +2061,7 @@ static void remplir_page_salles(EspaceEtudiantUI *st_ui,
     if (nb_exams == 0) {
         st_ui->has_salle_sel = 0;
         gtk_label_set_text(GTK_LABEL(st_ui->salle_info_lbl),
-                           "Aucune salle affectee pour le moment.");
+                           "Aucune salle affectée pour le moment.");
         gtk_label_set_text(GTK_LABEL(st_ui->salle_legende_lbl), "");
         if (st_ui->salle_drawing_area) gtk_widget_queue_draw(st_ui->salle_drawing_area);
         return;
@@ -2071,62 +2138,196 @@ static void remplir_page_salles(EspaceEtudiantUI *st_ui,
     }
 }
 
+typedef struct StuModLinkCtx {
+    EspaceEtudiantUI *st_ui;
+    int               id_module;
+    StuExamItem       exam;
+    int               has_exam;
+} StuModLinkCtx;
+
+static void on_mod_voir_place_clicked(GtkButton *b, gpointer data) {
+    (void)b;
+    StuModLinkCtx *ctx = (StuModLinkCtx *)data;
+    if (ctx->has_exam) {
+        selectionner_examen_salle(ctx->st_ui, &ctx->exam);
+        stu_aller_page(ctx->st_ui, STU_PAGE_SALLES);
+    }
+}
+
+static void on_mod_details_clicked(GtkButton *b, gpointer data) {
+    (void)b;
+    StuModLinkCtx *ctx = (StuModLinkCtx *)data;
+    if (ctx->has_exam) {
+        afficher_detail_examen_dialog(ctx->st_ui, &ctx->exam);
+    } else if (ctx->st_ui && ctx->st_ui->app_ui) {
+        GtkAlertDialog *dlg = gtk_alert_dialog_new("Module en attente de planification");
+        gtk_alert_dialog_set_detail(dlg,
+            "La date, l'horaire et la salle de ce module seront publiés dès validation par l'administration ENSAH.");
+        gtk_alert_dialog_show(dlg, GTK_WINDOW(ctx->st_ui->app_ui->fenetre));
+        g_object_unref(dlg);
+    }
+}
+
 static void remplir_page_modules(EspaceEtudiantUI *st_ui,
-                                 const StuModuleItem *mods, int nb_mods) {
+                                 const StuModuleItem *mods, int nb_mods,
+                                 const StuExamItem *exams, int nb_exams) {
     stu_vider_flowbox(st_ui->page_modules_flow);
 
+    int total_min = 0, nb_insc_val = 0;
+    for (int i = 0; i < nb_mods; i++) {
+        total_min += mods[i].duree;
+        if (mods[i].est_inscrit) nb_insc_val++;
+    }
+    if (st_ui->mod_kpi_actifs) {
+        char b[48];
+        snprintf(b, sizeof(b), "%d Module%s actif%s",
+                 nb_mods, nb_mods > 1 ? "s" : "", nb_mods > 1 ? "s" : "");
+        gtk_label_set_text(GTK_LABEL(st_ui->mod_kpi_actifs), b);
+    }
+    if (st_ui->mod_kpi_heures) {
+        char b[48];
+        double hrs = total_min / 60.0;
+        snprintf(b, sizeof(b), "%.1fh d'examen", hrs);
+        gtk_label_set_text(GTK_LABEL(st_ui->mod_kpi_heures), b);
+    }
+    if (st_ui->mod_kpi_inscr) {
+        char b[48];
+        snprintf(b, sizeof(b), "%d Inscription%s validée%s",
+                 nb_insc_val, nb_insc_val > 1 ? "s" : "", nb_insc_val > 1 ? "s" : "");
+        gtk_label_set_text(GTK_LABEL(st_ui->mod_kpi_inscr), b);
+    }
+
     if (nb_mods == 0) {
-        GtkWidget *vide = gtk_label_new("Aucun module enregistre pour votre filiere et niveau.");
+        GtkWidget *vide = gtk_label_new("Aucun module enregistré pour votre filière et niveau.");
         gtk_widget_add_css_class(vide, "muted");
         gtk_flow_box_append(GTK_FLOW_BOX(st_ui->page_modules_flow), vide);
         return;
     }
 
+    static const char *TOP_PASTEL[4] = { "pill-blue", "pill-lav", "pill-mint", "pill-sand" };
+    static const char *ICO_PASTEL[4] = { "stu-mod-ico-1", "stu-mod-ico-2", "stu-mod-ico-3", "stu-mod-ico-4" };
+    static const char *BOX_PASTEL[4] = { "stu-pastel-blue", "stu-pastel-lav", "stu-pastel-mint", "stu-pastel-sand" };
+
     for (int i = 0; i < nb_mods; i++) {
         GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
         gtk_widget_add_css_class(card, "card");
-        gtk_widget_set_size_request(card, 320, -1);
+        gtk_widget_set_size_request(card, 300, -1);
+        gtk_widget_set_valign(card, GTK_ALIGN_START);
+
+        /* Fine barre d'accent pastel en haut (3px) */
+        GtkWidget *topbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+        gtk_widget_add_css_class(topbar, "stu-mod-topbar");
+        gtk_widget_add_css_class(topbar, TOP_PASTEL[i % 4]);
 
         GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         char sem_s[48];
         snprintf(sem_s, sizeof(sem_s), "%s • S%d", mods[i].filiere, mods[i].semestre);
         GtkWidget *pill = gtk_label_new(sem_s);
-        gtk_widget_add_css_class(pill, "badge-status");
+        gtk_widget_add_css_class(pill, "pill-badge");
+        gtk_widget_add_css_class(pill, TOP_PASTEL[i % 4]);
         gtk_widget_add_css_class(pill, "num-tabular");
 
         GtkWidget *stat = gtk_label_new(mods[i].est_inscrit ? "Inscrit" : "Promotion");
-        gtk_widget_add_css_class(stat, "stu-pill-soft");
-        gtk_widget_set_hexpand(stat, TRUE);
-        gtk_widget_set_halign(stat, GTK_ALIGN_END);
-
+        gtk_widget_add_css_class(stat, "pill-badge");
+        gtk_widget_add_css_class(stat, mods[i].est_inscrit ? "pill-mint" : "pill-sand");
+        GtkWidget *sp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+        gtk_widget_set_hexpand(sp, TRUE);
         gtk_box_append(GTK_BOX(top), pill);
+        gtk_box_append(GTK_BOX(top), sp);
         gtk_box_append(GTK_BOX(top), stat);
+
+        /* Titre + vignette icône pastel */
+        GtkWidget *hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+        GtkWidget *ico_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_widget_add_css_class(ico_box, "stu-mod-ico");
+        gtk_widget_add_css_class(ico_box, ICO_PASTEL[i % 4]);
+        gtk_widget_set_valign(ico_box, GTK_ALIGN_START);
+        GtkWidget *ico = gtk_image_new_from_icon_name("accessories-dictionary-symbolic");
+        gtk_widget_set_halign(ico, GTK_ALIGN_CENTER);
+        gtk_widget_set_valign(ico, GTK_ALIGN_CENTER);
+        gtk_widget_set_vexpand(ico, TRUE);
+        gtk_box_append(GTK_BOX(ico_box), ico);
 
         GtkWidget *tit = gtk_label_new(mods[i].nom);
         gtk_widget_add_css_class(tit, "section-title");
         gtk_label_set_wrap(GTK_LABEL(tit), TRUE);
+        gtk_label_set_xalign(GTK_LABEL(tit), 0.0f);
         gtk_widget_set_halign(tit, GTK_ALIGN_START);
+        gtk_widget_set_valign(tit, GTK_ALIGN_CENTER);
+        gtk_box_append(GTK_BOX(hdr), ico_box);
+        gtk_box_append(GTK_BOX(hdr), tit);
 
-        char det_s[192];
-        if (mods[i].date_exam[0]) {
-            snprintf(det_s, sizeof(det_s),
-                     "Niveau %d • Duree : %d min • %d inscrits\nExamen : %s a %s (%s)",
-                     mods[i].niveau, mods[i].duree, mods[i].nb_inscrits,
-                     mods[i].date_exam, mods[i].heure_debut, mods[i].nom_salle);
-        } else {
-            snprintf(det_s, sizeof(det_s),
-                     "Niveau %d • Duree : %d min • %d inscrits\nExamen : En attente de planification",
-                     mods[i].niveau, mods[i].duree, mods[i].nb_inscrits);
-        }
-        GtkWidget *det = gtk_label_new(det_s);
+        /* Métadonnées complètes */
+        char meta_s[192];
+        snprintf(meta_s, sizeof(meta_s),
+                 "Niveau %d • Durée : %d min • %d inscrit%s\nResp. : %s",
+                 mods[i].niveau, mods[i].duree,
+                 mods[i].nb_inscrits, mods[i].nb_inscrits > 1 ? "s" : "",
+                 mods[i].noms_surveillants);
+        GtkWidget *det = gtk_label_new(meta_s);
         gtk_widget_add_css_class(det, "muted");
         gtk_widget_add_css_class(det, "num-tabular");
         gtk_label_set_wrap(GTK_LABEL(det), TRUE);
+        gtk_label_set_xalign(GTK_LABEL(det), 0.0f);
         gtk_widget_set_halign(det, GTK_ALIGN_START);
 
+        /* Mini-encadré pastel date / heure / salle */
+        GtkWidget *ex_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+        gtk_widget_add_css_class(ex_box, "stu-grid-card");
+        gtk_widget_add_css_class(ex_box, BOX_PASTEL[i % 4]);
+        char ex_txt[160];
+        if (mods[i].date_exam[0]) {
+            snprintf(ex_txt, sizeof(ex_txt), "%s à %s  •  %s  •  Place N° %d",
+                     mods[i].date_exam, mods[i].heure_debut,
+                     mods[i].nom_salle, mods[i].numero_place);
+        } else {
+            snprintf(ex_txt, sizeof(ex_txt), "En attente de planification");
+        }
+        GtkWidget *ex_lbl = gtk_label_new(ex_txt);
+        gtk_widget_add_css_class(ex_lbl, "stu-mod-title");
+        gtk_widget_add_css_class(ex_lbl, "num-tabular");
+        gtk_label_set_wrap(GTK_LABEL(ex_lbl), TRUE);
+        gtk_label_set_xalign(GTK_LABEL(ex_lbl), 0.0f);
+        gtk_box_append(GTK_BOX(ex_box), ex_lbl);
+
+        /* Trouver l'épreuve correspondante pour les liens d'action */
+        StuExamItem found_ex;
+        memset(&found_ex, 0, sizeof(found_ex));
+        int has_ex = 0;
+        for (int k = 0; k < nb_exams; k++) {
+            if (exams[k].id_module == mods[i].id) {
+                found_ex = exams[k];
+                has_ex   = 1;
+                break;
+            }
+        }
+
+        GtkWidget *foot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        gtk_widget_add_css_class(foot, "stu-mod-footer");
+        if (has_ex) {
+            GtkWidget *b_pl = gtk_button_new_with_label("Voir ma place →");
+            gtk_widget_add_css_class(b_pl, "stu-link-btn");
+            StuModLinkCtx *c1 = g_new0(StuModLinkCtx, 1);
+            c1->st_ui = st_ui; c1->id_module = mods[i].id; c1->exam = found_ex; c1->has_exam = 1;
+            g_signal_connect_data(b_pl, "clicked", G_CALLBACK(on_mod_voir_place_clicked), c1, free_stu_ctx, 0);
+            gtk_box_append(GTK_BOX(foot), b_pl);
+        }
+        GtkWidget *fsp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+        gtk_widget_set_hexpand(fsp, TRUE);
+        GtkWidget *b_det = gtk_button_new_with_label("Détails");
+        gtk_widget_add_css_class(b_det, "stu-link-btn");
+        StuModLinkCtx *c2 = g_new0(StuModLinkCtx, 1);
+        c2->st_ui = st_ui; c2->id_module = mods[i].id; c2->exam = found_ex; c2->has_exam = has_ex;
+        g_signal_connect_data(b_det, "clicked", G_CALLBACK(on_mod_details_clicked), c2, free_stu_ctx, 0);
+        gtk_box_append(GTK_BOX(foot), fsp);
+        gtk_box_append(GTK_BOX(foot), b_det);
+
+        gtk_box_append(GTK_BOX(card), topbar);
         gtk_box_append(GTK_BOX(card), top);
-        gtk_box_append(GTK_BOX(card), tit);
+        gtk_box_append(GTK_BOX(card), hdr);
         gtk_box_append(GTK_BOX(card), det);
+        gtk_box_append(GTK_BOX(card), ex_box);
+        gtk_box_append(GTK_BOX(card), foot);
         gtk_flow_box_append(GTK_FLOW_BOX(st_ui->page_modules_flow), card);
     }
 }
@@ -2138,16 +2339,30 @@ static void remplir_page_notifications(EspaceEtudiantUI *st_ui,
     int nb_notifs = 0;
 
     if (st_ui->has_next_exam) {
-        GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+        GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
         gtk_widget_add_css_class(c, "card");
         gtk_widget_add_css_class(c, "stu-notif-card");
-        GtkWidget *t = gtk_label_new("Prochain examen programme");
+        gtk_widget_set_valign(c, GTK_ALIGN_START);
+
+        GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *tag = gtk_label_new("Prochain examen");
+        gtk_widget_add_css_class(tag, "pill-badge");
+        gtk_widget_add_css_class(tag, "pill-sand");
+        GtkWidget *t = gtk_label_new("Prochain examen programmé");
         gtk_widget_add_css_class(t, "section-title");
+        gtk_widget_set_hexpand(t, TRUE);
         gtk_widget_set_halign(t, GTK_ALIGN_START);
+        GtkWidget *dt = gtk_label_new(st_ui->next_exam.date_exam);
+        gtk_widget_add_css_class(dt, "pill-badge");
+        gtk_widget_add_css_class(dt, "pill-blue");
+        gtk_widget_add_css_class(dt, "num-tabular");
+        gtk_box_append(GTK_BOX(top), tag);
+        gtk_box_append(GTK_BOX(top), t);
+        gtk_box_append(GTK_BOX(top), dt);
 
         char msg[320];
         snprintf(msg, sizeof(msg),
-                 "Votre prochain examen (%s) aura lieu le %s de %s a %s en %s (Place N° %d, Rangee R%d).",
+                 "Votre prochain examen (%s) aura lieu le %s de %s à %s en %s (Place N° %d, Rangée R%d).",
                  st_ui->next_exam.nom_module, st_ui->next_exam.date_exam,
                  st_ui->next_exam.heure_debut, st_ui->next_exam.heure_fin,
                  st_ui->next_exam.nom_salle, st_ui->next_exam.numero_place,
@@ -2158,24 +2373,38 @@ static void remplir_page_notifications(EspaceEtudiantUI *st_ui,
         gtk_label_set_wrap(GTK_LABEL(m), TRUE);
         gtk_widget_set_halign(m, GTK_ALIGN_START);
 
-        gtk_box_append(GTK_BOX(c), t);
+        gtk_box_append(GTK_BOX(c), top);
         gtk_box_append(GTK_BOX(c), m);
         gtk_box_append(GTK_BOX(st_ui->page_notifs_box), c);
         nb_notifs++;
     }
 
     for (int k = 0; k < nb_exams; k++) {
-        GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+        GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
         gtk_widget_add_css_class(c, "card");
+        gtk_widget_add_css_class(c, "stu-notif-mint");
+        gtk_widget_set_valign(c, GTK_ALIGN_START);
+
+        GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *tag = gtk_label_new("Convocation confirmée");
+        gtk_widget_add_css_class(tag, "pill-badge");
+        gtk_widget_add_css_class(tag, "pill-mint");
         char tit[160];
-        snprintf(tit, sizeof(tit), "Convocation confirmee — %s", exams[k].nom_module);
+        snprintf(tit, sizeof(tit), "%s", exams[k].nom_module);
         GtkWidget *t = gtk_label_new(tit);
         gtk_widget_add_css_class(t, "stu-mod-title");
+        gtk_widget_set_hexpand(t, TRUE);
         gtk_widget_set_halign(t, GTK_ALIGN_START);
+        GtkWidget *dt = gtk_label_new(exams[k].date_exam);
+        gtk_widget_add_css_class(dt, "muted");
+        gtk_widget_add_css_class(dt, "num-tabular");
+        gtk_box_append(GTK_BOX(top), tag);
+        gtk_box_append(GTK_BOX(top), t);
+        gtk_box_append(GTK_BOX(top), dt);
 
         char msg[384];
         snprintf(msg, sizeof(msg),
-                 "Affectation : %s (Place N° %d, R%d) | Creneau : %s (%s - %s) | Surveillants : %s",
+                 "Affectation : %s (Place N° %d, R%d) • Créneau : %s (%s – %s) • Surveillants : %s",
                  exams[k].nom_salle, exams[k].numero_place, exams[k].rangee,
                  exams[k].date_exam, exams[k].heure_debut, exams[k].heure_fin,
                  exams[k].noms_surveillants);
@@ -2185,7 +2414,7 @@ static void remplir_page_notifications(EspaceEtudiantUI *st_ui,
         gtk_label_set_wrap(GTK_LABEL(m), TRUE);
         gtk_widget_set_halign(m, GTK_ALIGN_START);
 
-        gtk_box_append(GTK_BOX(c), t);
+        gtk_box_append(GTK_BOX(c), top);
         gtk_box_append(GTK_BOX(c), m);
         gtk_box_append(GTK_BOX(st_ui->page_notifs_box), c);
         nb_notifs++;
@@ -2193,21 +2422,29 @@ static void remplir_page_notifications(EspaceEtudiantUI *st_ui,
 
     for (int i = 0; i < nb_mods; i++) {
         if (mods[i].date_exam[0] != '\0') continue;
-        GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+        GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
         gtk_widget_add_css_class(c, "card");
-        char tit[160];
-        snprintf(tit, sizeof(tit), "Planification en attente — %s", mods[i].nom);
-        GtkWidget *t = gtk_label_new(tit);
+        gtk_widget_add_css_class(c, "stu-notif-lav");
+        gtk_widget_set_valign(c, GTK_ALIGN_START);
+
+        GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *tag = gtk_label_new("Planification en attente");
+        gtk_widget_add_css_class(tag, "pill-badge");
+        gtk_widget_add_css_class(tag, "pill-lav");
+        GtkWidget *t = gtk_label_new(mods[i].nom);
         gtk_widget_add_css_class(t, "stu-mod-title");
+        gtk_widget_set_hexpand(t, TRUE);
         gtk_widget_set_halign(t, GTK_ALIGN_START);
+        gtk_box_append(GTK_BOX(top), tag);
+        gtk_box_append(GTK_BOX(top), t);
 
         GtkWidget *m = gtk_label_new(
-            "La date et la salle de cet examen seront publiees des validation par l'administration.");
+            "La date et la salle de cet examen seront publiées dès validation par l'administration.");
         gtk_widget_add_css_class(m, "muted");
         gtk_label_set_wrap(GTK_LABEL(m), TRUE);
         gtk_widget_set_halign(m, GTK_ALIGN_START);
 
-        gtk_box_append(GTK_BOX(c), t);
+        gtk_box_append(GTK_BOX(c), top);
         gtk_box_append(GTK_BOX(c), m);
         gtk_box_append(GTK_BOX(st_ui->page_notifs_box), c);
         nb_notifs++;
@@ -2265,7 +2502,7 @@ static void stu_rafraichir_tout(EspaceEtudiantUI *st_ui) {
     gtk_label_set_text(GTK_LABEL(st_ui->prof_cne_lbl),    st_ui->etudiant.cne);
     gtk_label_set_text(GTK_LABEL(st_ui->prof_fil_lbl),    st_ui->filiere_nom_complet);
     char niv_s[48];
-    snprintf(niv_s, sizeof(niv_s), "Cycle Ingenieur — Niveau %d", st_ui->etudiant.niveau);
+    snprintf(niv_s, sizeof(niv_s), "Cycle Ingénieur — Niveau %d", st_ui->etudiant.niveau);
     gtk_label_set_text(GTK_LABEL(st_ui->prof_niv_lbl), niv_s);
 
     char sm[16], se[16];
@@ -2283,7 +2520,7 @@ static void stu_rafraichir_tout(EspaceEtudiantUI *st_ui) {
     remplir_page_emploi(st_ui, exams, nb_exams);
     remplir_page_examens(st_ui, exams, nb_exams);
     remplir_page_salles(st_ui, exams, nb_exams);
-    remplir_page_modules(st_ui, mods, nb_mods);
+    remplir_page_modules(st_ui, mods, nb_mods, exams, nb_exams);
     remplir_page_notifications(st_ui, exams, nb_exams, mods, nb_mods);
 }
 
@@ -2312,16 +2549,17 @@ static GtkWidget *creer_page_stu_dashboard(EspaceEtudiantUI *st_ui) {
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(centre_scroll), centre);
 
     /* 1. BANDEAU PRIORITAIRE "PROCHAIN EXAMEN" + COMPTE À REBOURS */
-    st_ui->next_banner_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    st_ui->next_banner_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_add_css_class(st_ui->next_banner_box, "stu-next-banner");
 
     GtkWidget *b_top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     st_ui->next_badge_lbl = gtk_label_new("PROCHAIN EXAMEN");
-    gtk_widget_add_css_class(st_ui->next_badge_lbl, "stu-next-badge");
+    gtk_widget_add_css_class(st_ui->next_badge_lbl, "stu-next-micro");
     gtk_widget_set_valign(st_ui->next_badge_lbl, GTK_ALIGN_CENTER);
 
     st_ui->next_place_lbl = gtk_label_new("Place N° 1");
-    gtk_widget_add_css_class(st_ui->next_place_lbl, "stu-pill-soft");
+    gtk_widget_add_css_class(st_ui->next_place_lbl, "pill-badge");
+    gtk_widget_add_css_class(st_ui->next_place_lbl, "pill-sand");
     gtk_widget_add_css_class(st_ui->next_place_lbl, "num-tabular");
     gtk_widget_set_valign(st_ui->next_place_lbl, GTK_ALIGN_CENTER);
 
@@ -2329,7 +2567,7 @@ static GtkWidget *creer_page_stu_dashboard(EspaceEtudiantUI *st_ui) {
     gtk_widget_set_hexpand(b_sp, TRUE);
 
     st_ui->next_countdown_lbl = gtk_label_new("Dans 0j 00h 00min 00s");
-    gtk_widget_add_css_class(st_ui->next_countdown_lbl, "stu-countdown-pill");
+    gtk_widget_add_css_class(st_ui->next_countdown_lbl, "stu-countdown-big");
     gtk_widget_add_css_class(st_ui->next_countdown_lbl, "num-tabular");
 
     gtk_box_append(GTK_BOX(b_top), st_ui->next_badge_lbl);
@@ -2360,6 +2598,7 @@ static GtkWidget *creer_page_stu_dashboard(EspaceEtudiantUI *st_ui) {
 
     st_ui->next_plan_btn = gtk_button_new_with_label("Voir ma place");
     gtk_widget_add_css_class(st_ui->next_plan_btn, "btn-primary");
+    gtk_widget_add_css_class(st_ui->next_plan_btn, "stu-btn-compact");
     gtk_widget_set_valign(st_ui->next_plan_btn, GTK_ALIGN_END);
     g_signal_connect(st_ui->next_plan_btn, "clicked",
                      G_CALLBACK(on_next_voir_place_clicked), st_ui);
@@ -2532,17 +2771,20 @@ static GtkWidget *creer_page_stu_examens(EspaceEtudiantUI *st_ui) {
 
     GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_add_css_class(card, "card");
-    gtk_widget_set_vexpand(card, TRUE);
+    gtk_widget_set_vexpand(card, FALSE);
+    gtk_widget_set_valign(card, GTK_ALIGN_START);
 
-    static const char *COLS[7] = { "Module", "Date", "Debut", "Fin", "Duree", "Salle", "Place" };
-    static const int W[7]      = { 0, 105, 85, 85, 75, 110, 95 };
+    static const char *COLS[7] = { "MODULE", "DATE", "DÉBUT", "FIN", "DURÉE", "SALLE", "PLACE" };
+    static const int W[7]      = { 0, 105, 80, 80, 80, 115, 105 };
     GtkWidget *hd = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     gtk_widget_add_css_class(hd, "table-header");
     for (int c = 0; c < 7; c++) {
+        st_ui->ex_sg[c] = gtk_size_group_new(GTK_SIZE_GROUP_HORIZONTAL);
         GtkWidget *lbl = gtk_label_new(COLS[c]);
         gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
         if (W[c] > 0) gtk_widget_set_size_request(lbl, W[c], -1);
         else          gtk_widget_set_hexpand(lbl, TRUE);
+        gtk_size_group_add_widget(st_ui->ex_sg[c], lbl);
         gtk_box_append(GTK_BOX(hd), lbl);
     }
 
@@ -2551,7 +2793,10 @@ static GtkWidget *creer_page_stu_examens(EspaceEtudiantUI *st_ui) {
     gtk_widget_add_css_class(st_ui->page_examens_list, "table-box");
 
     GtkWidget *sc = gtk_scrolled_window_new();
-    gtk_widget_set_vexpand(sc, TRUE);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(sc), TRUE);
+    gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(sc), 520);
+    gtk_widget_set_vexpand(sc, FALSE);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sc), st_ui->page_examens_list);
 
     gtk_box_append(GTK_BOX(card), hd);
@@ -2572,7 +2817,7 @@ static GtkWidget *creer_page_stu_salles(EspaceEtudiantUI *st_ui) {
     gtk_widget_add_css_class(t, "stu-main-title");
     gtk_widget_set_halign(t, GTK_ALIGN_START);
     GtkWidget *st = gtk_label_new(
-        "Cliquez sur une epreuve a gauche pour visualiser votre place exacte dans la salle.");
+        "Cliquez sur une épreuve à gauche pour visualiser votre place exacte dans la salle.");
     gtk_widget_add_css_class(st, "muted");
     gtk_widget_set_halign(st, GTK_ALIGN_START);
 
@@ -2587,7 +2832,7 @@ static GtkWidget *creer_page_stu_salles(EspaceEtudiantUI *st_ui) {
     gtk_widget_add_css_class(gauche_card, "card");
     gtk_widget_set_size_request(gauche_card, 320, -1);
 
-    GtkWidget *gl = gtk_label_new("Epreuves & Salles affectees");
+    GtkWidget *gl = gtk_label_new("Épreuves & Salles affectées");
     gtk_widget_add_css_class(gl, "section-title");
     gtk_widget_set_halign(gl, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(gauche_card), gl);
@@ -2618,7 +2863,8 @@ static GtkWidget *creer_page_stu_salles(EspaceEtudiantUI *st_ui) {
                                    dessiner_plan_salle, st_ui, NULL);
 
     st_ui->salle_legende_lbl = gtk_label_new("");
-    gtk_widget_add_css_class(st_ui->salle_legende_lbl, "muted");
+    gtk_widget_add_css_class(st_ui->salle_legende_lbl, "pill-badge");
+    gtk_widget_add_css_class(st_ui->salle_legende_lbl, "pill-mint");
     gtk_widget_add_css_class(st_ui->salle_legende_lbl, "num-tabular");
     gtk_label_set_wrap(GTK_LABEL(st_ui->salle_legende_lbl), TRUE);
     gtk_widget_set_halign(st_ui->salle_legende_lbl, GTK_ALIGN_START);
@@ -2636,28 +2882,83 @@ static GtkWidget *creer_page_stu_salles(EspaceEtudiantUI *st_ui) {
 static GtkWidget *creer_page_stu_modules(EspaceEtudiantUI *st_ui) {
     GtkWidget *wrap = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     gtk_widget_add_css_class(wrap, "stu-centre-canvas");
-    gtk_widget_set_margin_top(wrap, 24);
-    gtk_widget_set_margin_bottom(wrap, 24);
-    gtk_widget_set_margin_start(wrap, 28);
-    gtk_widget_set_margin_end(wrap, 28);
+    gtk_widget_set_margin_top(wrap, 22);
+    gtk_widget_set_margin_bottom(wrap, 22);
+    gtk_widget_set_margin_start(wrap, 26);
+    gtk_widget_set_margin_end(wrap, 26);
 
+    GtkWidget *hdr_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    GtkWidget *hdr_txt = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    gtk_widget_set_hexpand(hdr_txt, TRUE);
     GtkWidget *t = gtk_label_new("Mes Modules");
     gtk_widget_add_css_class(t, "stu-main-title");
     gtk_widget_set_halign(t, GTK_ALIGN_START);
-    GtkWidget *st = gtk_label_new("Modules de votre filiere, niveau et inscriptions validees");
+    GtkWidget *st = gtk_label_new("Modules de votre filière, niveau et inscriptions validées");
     gtk_widget_add_css_class(st, "muted");
     gtk_widget_set_halign(st, GTK_ALIGN_START);
+    gtk_box_append(GTK_BOX(hdr_txt), t);
+    gtk_box_append(GTK_BOX(hdr_txt), st);
+
+    /* 3 petits indicateurs horizontaux */
+    GtkWidget *kpis = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_valign(kpis, GTK_ALIGN_CENTER);
+    st_ui->mod_kpi_actifs = gtk_label_new("0 Modules actifs");
+    gtk_widget_add_css_class(st_ui->mod_kpi_actifs, "pill-badge");
+    gtk_widget_add_css_class(st_ui->mod_kpi_actifs, "pill-blue");
+    gtk_widget_add_css_class(st_ui->mod_kpi_actifs, "num-tabular");
+
+    st_ui->mod_kpi_heures = gtk_label_new("0.0h d'examen");
+    gtk_widget_add_css_class(st_ui->mod_kpi_heures, "pill-badge");
+    gtk_widget_add_css_class(st_ui->mod_kpi_heures, "pill-lav");
+    gtk_widget_add_css_class(st_ui->mod_kpi_heures, "num-tabular");
+
+    st_ui->mod_kpi_inscr = gtk_label_new("0 Inscriptions validées");
+    gtk_widget_add_css_class(st_ui->mod_kpi_inscr, "pill-badge");
+    gtk_widget_add_css_class(st_ui->mod_kpi_inscr, "pill-mint");
+    gtk_widget_add_css_class(st_ui->mod_kpi_inscr, "num-tabular");
+
+    gtk_box_append(GTK_BOX(kpis), st_ui->mod_kpi_actifs);
+    gtk_box_append(GTK_BOX(kpis), st_ui->mod_kpi_heures);
+    gtk_box_append(GTK_BOX(kpis), st_ui->mod_kpi_inscr);
+
+    gtk_box_append(GTK_BOX(hdr_row), hdr_txt);
+    gtk_box_append(GTK_BOX(hdr_row), kpis);
 
     GtkWidget *sc = gtk_scrolled_window_new();
     gtk_widget_set_vexpand(sc, TRUE);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+
+    GtkWidget *inner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
     st_ui->page_modules_flow = gtk_flow_box_new();
     gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(st_ui->page_modules_flow), GTK_SELECTION_NONE);
+    gtk_flow_box_set_min_children_per_line(GTK_FLOW_BOX(st_ui->page_modules_flow), 2);
+    gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(st_ui->page_modules_flow), 3);
+    gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(st_ui->page_modules_flow), FALSE);
     gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(st_ui->page_modules_flow), 14);
     gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(st_ui->page_modules_flow), 14);
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sc), st_ui->page_modules_flow);
+    gtk_widget_set_valign(st_ui->page_modules_flow, GTK_ALIGN_START);
 
-    gtk_box_append(GTK_BOX(wrap), t);
-    gtk_box_append(GTK_BOX(wrap), st);
+    /* Bandeau compact Progression & Règlement des examens ENSAH */
+    GtkWidget *reg = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_add_css_class(reg, "stu-reglement-banner");
+    gtk_widget_set_valign(reg, GTK_ALIGN_START);
+    GtkWidget *rt = gtk_label_new("Progression & Règlement des examens ENSAH");
+    gtk_widget_add_css_class(rt, "section-title");
+    gtk_widget_set_halign(rt, GTK_ALIGN_START);
+    GtkWidget *rd = gtk_label_new(
+        "Présence obligatoire 15 min avant le début de chaque épreuve muni(e) de la carte d'étudiant ENSAH et du CNE. "
+        "Les téléphones portables et objets connectés sont strictement interdits en salle d'examen.");
+    gtk_widget_add_css_class(rd, "muted");
+    gtk_label_set_wrap(GTK_LABEL(rd), TRUE);
+    gtk_widget_set_halign(rd, GTK_ALIGN_START);
+    gtk_box_append(GTK_BOX(reg), rt);
+    gtk_box_append(GTK_BOX(reg), rd);
+
+    gtk_box_append(GTK_BOX(inner), st_ui->page_modules_flow);
+    gtk_box_append(GTK_BOX(inner), reg);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sc), inner);
+
+    gtk_box_append(GTK_BOX(wrap), hdr_row);
     gtk_box_append(GTK_BOX(wrap), sc);
     return wrap;
 }
@@ -2670,7 +2971,7 @@ static GtkWidget *creer_page_stu_profil(EspaceEtudiantUI *st_ui) {
     gtk_widget_set_margin_start(wrap, 30);
     gtk_widget_set_margin_end(wrap, 30);
 
-    GtkWidget *t = gtk_label_new("Mon Profil Etudiant");
+    GtkWidget *t = gtk_label_new("Mon Profil Étudiant");
     gtk_widget_add_css_class(t, "stu-main-title");
     gtk_widget_set_halign(t, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(wrap), t);
@@ -2714,7 +3015,7 @@ static GtkWidget *creer_page_stu_profil(EspaceEtudiantUI *st_ui) {
     GtkWidget *km = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_widget_add_css_class(km, "stu-kpi-mini");
     gtk_widget_set_hexpand(km, TRUE);
-    GtkWidget *kml = gtk_label_new("MODULES AFFECTES");
+    GtkWidget *kml = gtk_label_new("MODULES AFFECTÉS");
     gtk_widget_add_css_class(kml, "stat-label");
     gtk_widget_set_halign(kml, GTK_ALIGN_START);
     st_ui->prof_stats_mod_lbl = gtk_label_new("0");
@@ -2727,7 +3028,7 @@ static GtkWidget *creer_page_stu_profil(EspaceEtudiantUI *st_ui) {
     GtkWidget *ke = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_widget_add_css_class(ke, "stu-kpi-mini");
     gtk_widget_set_hexpand(ke, TRUE);
-    GtkWidget *kel = gtk_label_new("EXAMENS PROGRAMMES");
+    GtkWidget *kel = gtk_label_new("EXAMENS PROGRAMMÉS");
     gtk_widget_add_css_class(kel, "stat-label");
     gtk_widget_set_halign(kel, GTK_ALIGN_START);
     st_ui->prof_stats_ex_lbl = gtk_label_new("0");
@@ -2742,7 +3043,7 @@ static GtkWidget *creer_page_stu_profil(EspaceEtudiantUI *st_ui) {
     gtk_box_append(GTK_BOX(id_card), kpi_row);
 
     GtkWidget *ro_note = gtk_label_new(
-        "Espace en lecture seule : contactez la scolarite ENSAH pour toute correction administrative.");
+        "Espace en lecture seule : contactez la scolarité ENSAH pour toute correction administrative.");
     gtk_widget_add_css_class(ro_note, "muted");
     gtk_label_set_wrap(GTK_LABEL(ro_note), TRUE);
     gtk_widget_set_halign(ro_note, GTK_ALIGN_START);
@@ -2752,7 +3053,7 @@ static GtkWidget *creer_page_stu_profil(EspaceEtudiantUI *st_ui) {
     gtk_widget_add_css_class(pwd_card, "card");
     gtk_widget_set_size_request(pwd_card, 360, -1);
 
-    GtkWidget *pt = gtk_label_new("Securite du compte");
+    GtkWidget *pt = gtk_label_new("Sécurité du compte");
     gtk_widget_add_css_class(pt, "section-title");
     gtk_widget_set_halign(pt, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(pwd_card), pt);
@@ -2924,10 +3225,12 @@ GtkWidget *espace_etudiant_creer(AppUI *app_ui, GCallback on_logout_cb) {
 
     GtkWidget *b_prof = gtk_button_new_with_label("Voir mon profil");
     gtk_widget_add_css_class(b_prof, "btn-primary");
+    gtk_widget_add_css_class(b_prof, "stu-btn-compact");
     g_signal_connect(b_prof, "clicked", G_CALLBACK(on_stu_voir_profil), st_ui);
 
-    GtkWidget *b_out = gtk_button_new_with_label("Deconnexion");
+    GtkWidget *b_out = gtk_button_new_with_label("Déconnexion");
     gtk_widget_add_css_class(b_out, "btn-logout");
+    gtk_widget_add_css_class(b_out, "stu-btn-compact");
     g_signal_connect(b_out, "clicked", on_logout_cb, app_ui);
 
     gtk_box_append(GTK_BOX(p_card), p_top);
@@ -2946,7 +3249,7 @@ GtkWidget *espace_etudiant_creer(AppUI *app_ui, GCallback on_logout_cb) {
 
     GtkWidget *tb_txt = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     gtk_widget_set_hexpand(tb_txt, TRUE);
-    GtkWidget *tb_tit = gtk_label_new("Espace Etudiant — ENSAH");
+    GtkWidget *tb_tit = gtk_label_new("Espace Étudiant — ENSAH");
     gtk_widget_add_css_class(tb_tit, "section-title");
     gtk_widget_set_halign(tb_tit, GTK_ALIGN_START);
     st_ui->topbar_sub_lbl = gtk_label_new("");
@@ -2961,7 +3264,7 @@ GtkWidget *espace_etudiant_creer(AppUI *app_ui, GCallback on_logout_cb) {
     gtk_widget_set_valign(b_ics, GTK_ALIGN_CENTER);
     g_signal_connect(b_ics, "clicked", G_CALLBACK(on_exporter_ics_clicked), st_ui);
 
-    GtkWidget *b_pdf = gtk_button_new_with_label("Telecharger ma convocation (.pdf)");
+    GtkWidget *b_pdf = gtk_button_new_with_label("Télécharger ma convocation (.pdf)");
     gtk_widget_add_css_class(b_pdf, "stu-btn-solid");
     gtk_widget_set_valign(b_pdf, GTK_ALIGN_CENTER);
     g_signal_connect(b_pdf, "clicked", G_CALLBACK(on_telecharger_pdf_clicked), st_ui);
@@ -2985,7 +3288,7 @@ GtkWidget *espace_etudiant_creer(AppUI *app_ui, GCallback on_logout_cb) {
     gtk_stack_add_named(GTK_STACK(st_ui->pile_pages),
                         creer_page_stu_scrollable_box(
                             "Mon Emploi du temps",
-                            "Planning detaille classe par journee et horaire",
+                            "Planning détaillé classé par journée et horaire",
                             &st_ui->page_emploi_box),
                         STU_PAGE_KEYS[STU_PAGE_EMPLOI]);
     gtk_stack_add_named(GTK_STACK(st_ui->pile_pages),

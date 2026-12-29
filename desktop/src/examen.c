@@ -61,7 +61,7 @@ int examen_verifier_conflits(sqlite3 *db, const Examen *ex, int ignorer_id,
 
     if (ex->id_module <= 0 || ex->id_salle <= 0) {
         ajouter_ligne_rapport(rapport, taille_rapport,
-                              "- Veuillez selectionner un module et une salle.");
+                              "- Veuillez sélectionner un module et une salle.");
         return 1;
     }
     if (!est_date_valide(ex->date_exam)) {
@@ -72,7 +72,7 @@ int examen_verifier_conflits(sqlite3 *db, const Examen *ex, int ignorer_id,
     if (!est_heure_valide(ex->heure_debut) || !est_heure_valide(ex->heure_fin) ||
         strcmp(ex->heure_debut, ex->heure_fin) >= 0) {
         ajouter_ligne_rapport(rapport, taille_rapport,
-                              "- Plage horaire invalide (HH:MM, debut < fin requis).");
+                              "- Plage horaire invalide (HH:MM, début < fin requis).");
         return 1;
     }
 
@@ -482,14 +482,14 @@ int examen_generer_automatique(sqlite3 *db, const char *date_debut, int nb_jours
 
     if (nb_todo == 0) {
         ajouter_ligne_rapport(rapport, taille_rapport,
-                              "Tous les modules sont deja programmes.");
+                              "Tous les modules sont déjà programmés.");
         return 0;
     }
 
     Salle *salles = salle_lister(db, 1);
     if (salles == NULL) {
         ajouter_ligne_rapport(rapport, taille_rapport,
-                              "Aucune salle disponible pour generer le planning.");
+                              "Aucune salle disponible pour générer le planning.");
         return 0;
     }
 
@@ -600,8 +600,8 @@ int examen_exporter_csv(const Examen *liste, const char *chemin_fichier) {
 }
 
 static void dessiner_entete_pdf(cairo_t *cr, double largeur, int num_page, const char *filiere) {
-    /* Bandeau Bleu Marine ENSAH (#0B2545) */
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+    /* Bandeau Bleu Royal ENSAH (#234E87) */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_rectangle(cr, 0, 0, largeur, 60);
     cairo_fill(cr);
 
@@ -609,20 +609,20 @@ static void dessiner_entete_pdf(cairo_t *cr, double largeur, int num_page, const
     cairo_set_font_size(cr, 16.0);
     cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
     char titre[128];
-    snprintf(titre, sizeof(titre), "EMPLOI DU TEMPS DES EXAMENS — FILIERE %s",
+    snprintf(titre, sizeof(titre), "EMPLOI DU TEMPS DES EXAMENS — FILIÈRE %s",
              (filiere && filiere[0]) ? filiere : "ENSAH");
     cairo_move_to(cr, 36, 33);
     cairo_show_text(cr, titre);
 
     cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.490, 0.827, 0.988); /* #7DD3FC */
+    cairo_set_source_rgb(cr, 0.918, 0.949, 0.988); /* #EAF2FC */
     cairo_move_to(cr, 36, 49);
-    cairo_show_text(cr, "ENSAH • Planning genere sans conflit (Creneaux x Dates)");
+    cairo_show_text(cr, "ENSAH • Planning généré sans conflit (Créneaux × Dates)");
 
     char pbuf[32];
     snprintf(pbuf, sizeof(pbuf), "Page %d", num_page);
-    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996);
+    cairo_set_source_rgb(cr, 0.933, 0.957, 0.984); /* #EEF4FB */
     cairo_move_to(cr, largeur - 85, 38);
     cairo_show_text(cr, pbuf);
 }
@@ -630,23 +630,29 @@ static void dessiner_entete_pdf(cairo_t *cr, double largeur, int num_page, const
 static void dessiner_entetes_colonnes_edt(cairo_t *cr, double y, double x_cren,
                                           double w_cren, double col_w,
                                           char dates[][MAX_DATE], int d_deb, int d_fin) {
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+    cairo_set_source_rgb(cr, 0.965, 0.973, 0.984); /* #F6F8FB */
     cairo_rectangle(cr, x_cren, y, w_cren - 4, 26);
-    cairo_fill(cr);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgb(cr, 0.902, 0.925, 0.949); /* #E6ECF2 */
+    cairo_set_line_width(cr, 0.8);
+    cairo_stroke(cr);
 
     cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996);
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
     cairo_move_to(cr, x_cren + 8, y + 17);
-    cairo_show_text(cr, "Creneau \\ Date");
+    cairo_show_text(cr, "Créneau \\ Date");
 
     for (int d = d_deb; d < d_fin; d++) {
         double cx = x_cren + w_cren + (d - d_deb) * col_w;
-        cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+        cairo_set_source_rgb(cr, 0.933, 0.957, 0.984); /* #EEF4FB */
         cairo_rectangle(cr, cx, y, col_w - 4, 26);
-        cairo_fill(cr);
+        cairo_fill_preserve(cr);
+        cairo_set_source_rgb(cr, 0.863, 0.894, 0.933); /* #DCE4EE */
+        cairo_set_line_width(cr, 0.8);
+        cairo_stroke(cr);
 
-        cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+        cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
         cairo_move_to(cr, cx + 10, y + 17);
         cairo_show_text(cr, dates[d]);
     }
@@ -681,7 +687,7 @@ int examen_exporter_pdf(const Examen *liste, const char *chemin_fichier) {
         cairo_set_font_size(cr, 12.0);
         cairo_set_source_rgb(cr, 0.3, 0.35, 0.45);
         cairo_move_to(cr, 36, 120);
-        cairo_show_text(cr, "Aucun examen programme.");
+        cairo_show_text(cr, "Aucun examen programmé.");
         cairo_show_page(cr);
         cairo_destroy(cr);
         cairo_surface_destroy(surface);
@@ -762,12 +768,15 @@ int examen_exporter_pdf(const Examen *liste, const char *chemin_fichier) {
                     y += 30.0;
                 }
 
-                cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+                cairo_set_source_rgb(cr, 0.965, 0.973, 0.984); /* #F6F8FB */
                 cairo_rectangle(cr, x_cren, y, w_cren - 4, row_h - 4);
-                cairo_fill(cr);
+                cairo_fill_preserve(cr);
+                cairo_set_source_rgb(cr, 0.902, 0.925, 0.949); /* #E6ECF2 */
+                cairo_set_line_width(cr, 0.8);
+                cairo_stroke(cr);
                 cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
                 cairo_set_font_size(cr, 9.0);
-                cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+                cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
                 cairo_move_to(cr, x_cren + 8, y + 20);
                 cairo_show_text(cr, creneaux[c]);
 
@@ -795,7 +804,7 @@ int examen_exporter_pdf(const Examen *liste, const char *chemin_fichier) {
                         cairo_set_line_width(cr, 0.6);
                         cairo_stroke(cr);
 
-                        cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+                        cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
                         cairo_rectangle(cr, cx + 4, cy, 3, 28);
                         cairo_fill(cr);
 

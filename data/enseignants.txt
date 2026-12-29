@@ -4,3 +4,9 @@
 4;Alaoui;Nadia
 5;Tazi;Youssef
 6;Rachidi;Leila
+7;Alaoui;Mohamad
+8;Moad;Amal
+9;Bennani;Tariq
+10;El Fassi;Salwa
+11;Kettani;Omar
+12;Mansouri;Hicham

@@ -1,5 +1,5 @@
 /* espace_surveillant.c — Espace Surveillant complet (C99, GTK4, Cairo, SQLite3).
- * Palette ENSAH Officielle : #F4F7FB, #FFFFFF, #CBD5E1, #1B4F9C, #0B2545, #DBEAFE, #0F172A, #475569. */
+ * Charte Unifiée Bleu Royal ENSAH (#234E87) & Perle Doux (#F6F8FB). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -105,24 +105,28 @@ struct EspaceSurveillantUI {
     int          em_sync_lock;
     GtkWidget   *em_search_entry;
     GtkWidget   *em_verif_lbl;
-    GtkWidget   *em_compteur_lbl;
+    GtkWidget   *em_cnt_pres_lbl;
+    GtkWidget   *em_cnt_abs_lbl;
+    GtkWidget   *em_cnt_tot_lbl;
     GtkWidget   *em_list_box;
     GtkWidget   *em_msg_lbl;
+    GtkSizeGroup *em_sg[6];
 
     /* Onglet 4 : Incidents & PV PDF */
     GtkWidget   *inc_combo_seance;
     GtkWidget   *inc_type_combo;
     GtkWidget   *inc_cne_entry;
-    GtkWidget   *inc_obs_entry;
+    GtkWidget   *inc_obs_view;
     GtkWidget   *inc_msg_lbl;
+    GtkWidget   *inc_count_lbl;
     GtkWidget   *inc_list_box;
 };
 
 static const char *TYPES_INCIDENT[] = {
     "Retard",
-    "Absence justifiee",
+    "Absence justifiée",
     "Tentative de fraude",
-    "Probleme materiel",
+    "Problème matériel",
     NULL
 };
 
@@ -442,9 +446,9 @@ static void sv_maj_chronometre(EspaceSurveillantUI *sv_ui) {
         gtk_label_set_text(GTK_LABEL(sv_ui->chrono_badge_lbl), "SURVEILLANCE");
         gtk_label_set_text(GTK_LABEL(sv_ui->chrono_time_lbl),  "--:--:--");
         gtk_label_set_text(GTK_LABEL(sv_ui->chrono_title_lbl),
-                           "Aucune seance de surveillance affectee pour le moment.");
+                           "Aucune séance de surveillance affectée pour le moment.");
         gtk_label_set_text(GTK_LABEL(sv_ui->chrono_meta_lbl),
-                           "Vos prochaines affectations apparaitront ici automatiquement.");
+                           "Vos prochaines affectations apparaîtront ici automatiquement.");
         gtk_widget_set_visible(sv_ui->chrono_btn_emarger, FALSE);
         return;
     }
@@ -475,11 +479,11 @@ static void sv_maj_chronometre(EspaceSurveillantUI *sv_ui) {
     if (cible < 0) {
         sv_ui->chrono_idx_seance = 0;
         gtk_label_set_text(GTK_LABEL(sv_ui->chrono_badge_lbl), "BILAN SURVEILLANCES");
-        gtk_label_set_text(GTK_LABEL(sv_ui->chrono_time_lbl),  "Session terminee");
+        gtk_label_set_text(GTK_LABEL(sv_ui->chrono_time_lbl),  "Session terminée");
         gtk_label_set_text(GTK_LABEL(sv_ui->chrono_title_lbl),
-                           "Toutes vos surveillances programmees sont terminees.");
+                           "Toutes vos surveillances programmées sont terminées.");
         gtk_label_set_text(GTK_LABEL(sv_ui->chrono_meta_lbl),
-                           "Vous pouvez consulter vos salles, emargements et generer les PV PDF.");
+                           "Vous pouvez consulter vos salles, émargements et générer les PV PDF.");
         gtk_widget_set_visible(sv_ui->chrono_btn_emarger, TRUE);
         return;
     }
@@ -499,7 +503,7 @@ static void sv_maj_chronometre(EspaceSurveillantUI *sv_ui) {
             gtk_widget_add_css_class(sv_ui->chrono_banner, "surv-chrono-alert");
             gtk_label_set_text(GTK_LABEL(sv_ui->chrono_badge_lbl), "ALERTE • FIN IMMINENTE (< 15 MIN)");
         } else {
-            gtk_label_set_text(GTK_LABEL(sv_ui->chrono_badge_lbl), "EPREUVE EN COURS");
+            gtk_label_set_text(GTK_LABEL(sv_ui->chrono_badge_lbl), "ÉPREUVE EN COURS");
         }
         snprintf(tbuf, sizeof(tbuf), "Reste %02ldh %02ldmin %02lds", h, m, s);
     } else {
@@ -509,7 +513,7 @@ static void sv_maj_chronometre(EspaceSurveillantUI *sv_ui) {
         long j = diff / 86400L, h = (diff % 86400L) / 3600L, m = (diff % 3600L) / 60L, s = diff % 60L;
         if (diff <= 900L) {
             gtk_widget_add_css_class(sv_ui->chrono_banner, "surv-chrono-alert");
-            gtk_label_set_text(GTK_LABEL(sv_ui->chrono_badge_lbl), "DEBUT IMMINENT (< 15 MIN)");
+            gtk_label_set_text(GTK_LABEL(sv_ui->chrono_badge_lbl), "DÉBUT IMMINENT (< 15 MIN)");
         } else {
             gtk_label_set_text(GTK_LABEL(sv_ui->chrono_badge_lbl), "PROCHAINE SURVEILLANCE");
         }
@@ -520,9 +524,10 @@ static void sv_maj_chronometre(EspaceSurveillantUI *sv_ui) {
     gtk_label_set_text(GTK_LABEL(sv_ui->chrono_title_lbl), sc->nom_module);
     char mbuf[256];
     snprintf(mbuf, sizeof(mbuf),
-             "%s  •  %s - %s  •  Salle : %s  •  %s N%d (%d etudiants attendus)",
+             "%s  •  %s – %s  •  Salle : %s  •  %s N%d (%d étudiant%s attendu%s)",
              sc->date_exam, sc->heure_debut, sc->heure_fin,
-             sc->nom_salle, sc->filiere, sc->niveau, sc->nb_attendus);
+             sc->nom_salle, sc->filiere, sc->niveau,
+             sc->nb_attendus, sc->nb_attendus > 1 ? "s" : "", sc->nb_attendus > 1 ? "s" : "");
     gtk_label_set_text(GTK_LABEL(sv_ui->chrono_meta_lbl), mbuf);
 }
 
@@ -552,9 +557,9 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     if (sv_ui == NULL || sv_ui->nb_seances == 0) {
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 13.0);
-        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
+        cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
         cairo_move_to(cr, 24.0, h / 2.0);
-        cairo_show_text(cr, "Aucune salle affectee pour le moment.");
+        cairo_show_text(cr, "Aucune salle affectée pour le moment.");
         return;
     }
 
@@ -566,7 +571,7 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     int rows      = (cap + cols - 1) / cols;
     int demi_cols = cols / 2;
 
-    /* Tableau / Estrade (#DBEAFE / #CBD5E1) */
+    /* Tableau / Estrade (#EAF2FC / #234E87) */
     double pad_x     = 44.0;
     double estrade_w = w - 2.0 * pad_x;
     if (estrade_w > 460.0) estrade_w = 460.0;
@@ -575,15 +580,15 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double estrade_h = 34.0;
 
     sv_cairo_rounded_rect(cr, estrade_x, estrade_y, estrade_w, estrade_h, 10.0);
-    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
+    cairo_set_source_rgb(cr, 0.918, 0.949, 0.988); /* #EAF2FC */
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
-    cairo_set_line_width(cr, 1.4);
+    cairo_set_source_rgb(cr, 0.839, 0.894, 0.961); /* #D6E4F5 */
+    cairo_set_line_width(cr, 1.2);
     cairo_stroke(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 11.5);
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_text_extents_t te;
     const char *lbl_est = "BUREAU SURVEILLANT  /  ESTRADE";
     cairo_text_extents(cr, lbl_est, &te);
@@ -611,13 +616,22 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double start_x      = pad_x + (avail_w - grid_total_w) / 2.0;
     if (start_x < 36.0) start_x = 36.0;
 
+    /* Allée accentuée */
+    cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+    cairo_set_font_size(cr, 9.5);
+    cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
+    double aisle_cx = start_x + demi_cols * (cell_w + gap_x) - gap_x / 2.0 + aisle_w / 2.0;
+    cairo_text_extents(cr, "Allée", &te);
+    cairo_move_to(cr, aisle_cx - te.width / 2.0, top_y - 7.0);
+    cairo_show_text(cr, "Allée");
+
     for (int r = 0; r < rows; r++) {
         double y = top_y + r * (cell_h + gap_y);
         char rbuf[12];
         snprintf(rbuf, sizeof(rbuf), "R%d", r + 1);
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
         cairo_set_font_size(cr, 10.0);
-        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+        cairo_set_source_rgb(cr, 0.392, 0.455, 0.545);
         cairo_move_to(cr, start_x - 26.0, y + cell_h / 2.0 + 3.5);
         cairo_show_text(cr, rbuf);
 
@@ -631,15 +645,15 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
 
             sv_cairo_rounded_rect(cr, x, y, cell_w, cell_h, 7.0);
             if (occ) {
-                cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+                cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
                 cairo_fill_preserve(cr);
-                cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
-                cairo_set_line_width(cr, 1.4);
+                cairo_set_source_rgb(cr, 0.090, 0.208, 0.365); /* #17355D */
+                cairo_set_line_width(cr, 1.3);
                 cairo_stroke(cr);
             } else {
-                cairo_set_source_rgb(cr, 0.945, 0.961, 0.976); /* #F1F5F9 */
+                cairo_set_source_rgb(cr, 0.973, 0.980, 0.988); /* #F8FAFC */
                 cairo_fill_preserve(cr);
-                cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
+                cairo_set_source_rgb(cr, 0.863, 0.894, 0.933); /* #DCE4EE */
                 cairo_set_line_width(cr, 1.0);
                 cairo_stroke(cr);
             }
@@ -650,7 +664,7 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
                                    occ ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
             cairo_set_font_size(cr, (cell_h < 22.0) ? 9.0 : 10.0);
             if (occ) cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
-            else     cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+            else     cairo_set_source_rgb(cr, 0.392, 0.455, 0.545);
             cairo_text_extents(cr, nbuf, &te);
             cairo_move_to(cr, x + (cell_w - te.width) / 2.0 - te.x_bearing,
                           y + (cell_h + te.height) / 2.0 - 0.5);
@@ -663,27 +677,27 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
     double lx    = 28.0;
 
     sv_cairo_rounded_rect(cr, lx, leg_y, 16.0, 14.0, 4.0);
-    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_fill(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 11.0);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
     char leg1[64];
-    snprintf(leg1, sizeof(leg1), "Places occupees (%d convoques)", occupes);
+    snprintf(leg1, sizeof(leg1), "Places occupées (%d convoqué%s)", occupes, occupes > 1 ? "s" : "");
     cairo_move_to(cr, lx + 24.0, leg_y + 11.0);
     cairo_show_text(cr, leg1);
 
-    double lx2 = lx + 250.0;
+    double lx2 = lx + 255.0;
     sv_cairo_rounded_rect(cr, lx2, leg_y, 16.0, 14.0, 4.0);
-    cairo_set_source_rgb(cr, 0.945, 0.961, 0.976); /* #F1F5F9 */
+    cairo_set_source_rgb(cr, 0.973, 0.980, 0.988); /* #F8FAFC */
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
+    cairo_set_source_rgb(cr, 0.863, 0.894, 0.933); /* #DCE4EE */
     cairo_set_line_width(cr, 1.0);
     cairo_stroke(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
-    cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+    cairo_set_source_rgb(cr, 0.392, 0.455, 0.545);
     char leg2[64];
     snprintf(leg2, sizeof(leg2), "Places libres (%d)", cap - occupes);
     cairo_move_to(cr, lx2 + 24.0, leg_y + 11.0);
@@ -695,7 +709,7 @@ static void sv_dessiner_plan_salle(GtkDrawingArea *area, cairo_t *cr,
 /* ------------------------------------------------------------------ */
 
 static void sv_pdf_entete(cairo_t *cr, double W, int page, const char *date_gen) {
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_rectangle(cr, 0, 0, W, 68.0);
     cairo_fill(cr);
 
@@ -703,15 +717,15 @@ static void sv_pdf_entete(cairo_t *cr, double W, int page, const char *date_gen)
     cairo_set_font_size(cr, 14.5);
     cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
     cairo_move_to(cr, 36.0, 31.0);
-    cairo_show_text(cr, "ENSAH • PlanifExamens Pro — Proces-Verbal de Surveillance");
+    cairo_show_text(cr, "ENSAH • PlanifExamens Pro — Procès-Verbal de Surveillance");
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
+    cairo_set_source_rgb(cr, 0.918, 0.949, 0.988); /* #EAF2FC */
     cairo_move_to(cr, 36.0, 50.0);
-    cairo_show_text(cr, "Feuille d'emargement officielle et rapport d'incidents de salle");
+    cairo_show_text(cr, "Feuille d'émargement officielle et rapport d'incidents de salle");
 
-    cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
+    cairo_set_source_rgb(cr, 0.902, 0.925, 0.949); /* #E6ECF2 */
     cairo_set_line_width(cr, 0.8);
     cairo_move_to(cr, 36.0, 804.0);
     cairo_line_to(cr, W - 36.0, 804.0);
@@ -719,9 +733,9 @@ static void sv_pdf_entete(cairo_t *cr, double W, int page, const char *date_gen)
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 8.5);
-    cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+    cairo_set_source_rgb(cr, 0.392, 0.455, 0.545);
     char foot[128];
-    snprintf(foot, sizeof(foot), "Genere le %s • ENSAH PlanifExamens Pro", date_gen);
+    snprintf(foot, sizeof(foot), "Généré le %s • ENSAH PlanifExamens Pro", date_gen);
     cairo_move_to(cr, 36.0, 820.0);
     cairo_show_text(cr, foot);
 
@@ -732,7 +746,7 @@ static void sv_pdf_entete(cairo_t *cr, double W, int page, const char *date_gen)
 }
 
 static void sv_pdf_entete_etudiants(cairo_t *cr, double y, double W) {
-    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_rectangle(cr, 36.0, y, W - 72.0, 22.0);
     cairo_fill(cr);
 
@@ -740,7 +754,7 @@ static void sv_pdf_entete_etudiants(cairo_t *cr, double y, double W) {
     cairo_set_font_size(cr, 8.8);
     cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
     static const double CX[5] = { 44.0, 96.0, 210.0, 405.0, 485.0 };
-    static const char  *CL[5] = { "Place", "CNE", "Nom & Prenom", "Filiere", "Statut" };
+    static const char  *CL[5] = { "Place", "CNE", "Nom & Prénom", "Filière", "Statut" };
     for (int i = 0; i < 5; i++) {
         cairo_move_to(cr, CX[i], y + 14.5);
         cairo_show_text(cr, CL[i]);
@@ -785,21 +799,21 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
     /* Encadré séance & statistiques */
     double by = 84.0, bh = 104.0;
     sv_cairo_rounded_rect(cr, 36.0, by, W - 72.0, bh, 10.0);
-    cairo_set_source_rgb(cr, 0.945, 0.961, 0.976); /* #F1F5F9 */
+    cairo_set_source_rgb(cr, 0.965, 0.973, 0.984); /* #F6F8FB */
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.796, 0.835, 0.882); /* #CBD5E1 */
+    cairo_set_source_rgb(cr, 0.902, 0.925, 0.949); /* #E6ECF2 */
     cairo_set_line_width(cr, 1.2);
     cairo_stroke(cr);
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 10.0);
-    cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_move_to(cr, 50.0, by + 20.0);
-    cairo_show_text(cr, "INFORMATIONS DE LA SEANCE DE SURVEILLANCE");
+    cairo_show_text(cr, "INFORMATIONS DE LA SÉANCE DE SURVEILLANCE");
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165);
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200);
 
     char l1[260], l2[200], l3[200], l4[200];
     snprintf(l1, sizeof(l1), "Surveillant : %s %s  [%s]  (%s)",
@@ -808,25 +822,25 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
              sv_ui->email_surv);
     snprintf(l2, sizeof(l2), "Module : %s (%s Niveau %d)",
              sc->nom_module, sc->filiere, sc->niveau);
-    snprintf(l3, sizeof(l3), "Date : %s   |   Horaire : %s - %s   |   Salle : %s (%d places)",
+    snprintf(l3, sizeof(l3), "Date : %s   |   Horaire : %s – %s   |   Salle : %s (%d places)",
              sc->date_exam, sc->heure_debut, sc->heure_fin, sc->nom_salle, sc->capacite_salle);
-    snprintf(l4, sizeof(l4), "Bilan emargement : Convoques : %d   |   Presents : %d   |   Absents : %d",
+    snprintf(l4, sizeof(l4), "Bilan émargement : Convoqués : %d   |   Présents : %d   |   Absents : %d",
              sv_ui->nb_appel, nb_pres, nb_abs);
 
     cairo_move_to(cr, 50.0, by + 40.0); cairo_show_text(cr, l1);
     cairo_move_to(cr, 50.0, by + 57.0); cairo_show_text(cr, l2);
     cairo_move_to(cr, 50.0, by + 74.0); cairo_show_text(cr, l3);
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
-    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_move_to(cr, 50.0, by + 92.0); cairo_show_text(cr, l4);
 
     /* Liste nominative des étudiants pointés */
     double y = by + bh + 20.0;
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 10.5);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165);
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200);
     cairo_move_to(cr, 36.0, y);
-    cairo_show_text(cr, "LISTE D'EMARGEMENT DES ETUDIANTS");
+    cairo_show_text(cr, "LISTE D'ÉMARGEMENT DES ÉTUDIANTS");
     y += 8.0;
 
     sv_pdf_entete_etudiants(cr, y, W);
@@ -866,10 +880,10 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
         cairo_move_to(cr, CX[3], y + 13.5); cairo_show_text(cr, fil);
 
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
-        if (a->present) cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
-        else            cairo_set_source_rgb(cr, 0.784, 0.294, 0.294);
+        if (a->present) cairo_set_source_rgb(cr, 0.118, 0.420, 0.353); /* #1E6B5A */
+        else            cairo_set_source_rgb(cr, 0.651, 0.259, 0.259); /* #A64242 */
         cairo_move_to(cr, CX[4], y + 13.5);
-        cairo_show_text(cr, a->present ? "Present" : "Absent");
+        cairo_show_text(cr, a->present ? "Présent" : "Absent");
 
         y += 20.0;
     }
@@ -886,24 +900,24 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 10.5);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165);
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200);
     cairo_move_to(cr, 36.0, y);
-    cairo_show_text(cr, "INCIDENTS SIGNALES DURANT L'EPREUVE");
+    cairo_show_text(cr, "INCIDENTS SIGNALÉS DURANT L'ÉPREUVE");
     y += 12.0;
 
     if (nb_inc == 0) {
         sv_cairo_rounded_rect(cr, 36.0, y, W - 72.0, 28.0, 6.0);
-        cairo_set_source_rgb(cr, 0.859, 0.918, 0.996); /* #DBEAFE */
+        cairo_set_source_rgb(cr, 0.914, 0.965, 0.949); /* #E9F6F2 */
         cairo_fill_preserve(cr);
-        cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+        cairo_set_source_rgb(cr, 0.184, 0.608, 0.510); /* #2F9B82 */
         cairo_set_line_width(cr, 0.8);
         cairo_stroke(cr);
 
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 9.0);
-        cairo_set_source_rgb(cr, 0.043, 0.145, 0.271); /* #0B2545 */
+        cairo_set_source_rgb(cr, 0.118, 0.420, 0.353); /* #1E6B5A */
         cairo_move_to(cr, 48.0, y + 17.5);
-        cairo_show_text(cr, "Aucun incident signale. Deroulement normal de l'epreuve.");
+        cairo_show_text(cr, "Aucun incident signalé. Déroulement normal de l'épreuve.");
         y += 38.0;
     } else {
         for (int i = 0; i < nb_inc; i++) {
@@ -914,18 +928,17 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
                 y = 86.0;
             }
             sv_cairo_rounded_rect(cr, 36.0, y, W - 72.0, 28.0, 6.0);
-            cairo_set_source_rgb(cr, 0.996, 0.953, 0.780); /* #FEF3C7 */
+            cairo_set_source_rgb(cr, 0.992, 0.961, 0.906); /* #FDF5E7 */
             cairo_fill_preserve(cr);
-            cairo_set_source_rgb(cr, 0.796, 0.835, 0.882);
+            cairo_set_source_rgb(cr, 0.953, 0.878, 0.745); /* #F3E0BE */
             cairo_set_line_width(cr, 0.7);
             cairo_stroke(cr);
 
             char iline[384];
-            snprintf(iline, sizeof(iline), "[%s] %s%s%s : %.75s",
+            snprintf(iline, sizeof(iline), "[%s] %s%s : %.75s",
                      incs[i].type_incident,
                      incs[i].cne_etudiant[0] ? "CNE " : "",
-                     incs[i].cne_etudiant[0] ? incs[i].cne_etudiant : "General",
-                     incs[i].horodatage[0] ? "" : "",
+                     incs[i].cne_etudiant[0] ? incs[i].cne_etudiant : "Général",
                      incs[i].observation);
 
             cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
@@ -966,16 +979,20 @@ static int sv_exporter_pv_pdf(EspaceSurveillantUI *sv_ui, const char *chemin) {
 /* ------------------------------------------------------------------ */
 
 static void sv_rafraichir_compteur_emargement(EspaceSurveillantUI *sv_ui) {
-    if (sv_ui == NULL || sv_ui->em_compteur_lbl == NULL) return;
+    if (sv_ui == NULL) return;
     int p = 0;
     for (int i = 0; i < sv_ui->nb_appel; i++) {
         if (sv_ui->appel[i].present) p++;
     }
     int tot = sv_ui->nb_appel;
     int abs = tot - p;
-    char buf[96];
-    snprintf(buf, sizeof(buf), "Presents : %d  |  Absents : %d  |  Total : %d", p, abs, tot);
-    gtk_label_set_text(GTK_LABEL(sv_ui->em_compteur_lbl), buf);
+    char bp[48], ba[48], bt[48];
+    snprintf(bp, sizeof(bp), "Présents : %d", p);
+    snprintf(ba, sizeof(ba), "Absents : %d", abs);
+    snprintf(bt, sizeof(bt), "Total convoqué%s : %d", tot > 1 ? "s" : "", tot);
+    if (sv_ui->em_cnt_pres_lbl) gtk_label_set_text(GTK_LABEL(sv_ui->em_cnt_pres_lbl), bp);
+    if (sv_ui->em_cnt_abs_lbl)  gtk_label_set_text(GTK_LABEL(sv_ui->em_cnt_abs_lbl),  ba);
+    if (sv_ui->em_cnt_tot_lbl)  gtk_label_set_text(GTK_LABEL(sv_ui->em_cnt_tot_lbl),  bt);
 }
 
 typedef struct SvCheckCtx {
@@ -997,7 +1014,7 @@ static void sv_remplir_liste_emargement(EspaceSurveillantUI *sv_ui) {
         ? gtk_editable_get_text(GTK_EDITABLE(sv_ui->em_search_entry))
         : "";
 
-    static const int W[6] = { 75, 130, 140, 140, 95, 95 };
+    static const int W[6] = { 92, 130, 140, 140, 100, 95 };
     int trouves = 0;
     int premier_idx = -1;
 
@@ -1014,24 +1031,46 @@ static void sv_remplir_liste_emargement(EspaceSurveillantUI *sv_ui) {
         trouves++;
 
         GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-        char pl[20], fil[24];
+        char pl[24], fil[24];
         snprintf(pl,  sizeof(pl),  "N° %d (R%d)", a->place, a->rangee);
         snprintf(fil, sizeof(fil), "%s N%d", a->filiere, a->niveau);
 
-        const char *vals[5] = { pl, a->cne, a->nom, a->prenom, fil };
-        for (int c = 0; c < 5; c++) {
+        GtkWidget *w_pl = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+        gtk_widget_set_size_request(w_pl, W[0], -1);
+        GtkWidget *p_pl = gtk_label_new(pl);
+        gtk_widget_add_css_class(p_pl, "pill-badge");
+        gtk_widget_add_css_class(p_pl, "pill-royal");
+        gtk_widget_add_css_class(p_pl, "num-tabular");
+        gtk_box_append(GTK_BOX(w_pl), p_pl);
+        if (sv_ui->em_sg[0]) gtk_size_group_add_widget(sv_ui->em_sg[0], w_pl);
+        gtk_box_append(GTK_BOX(row), w_pl);
+
+        const char *vals[3] = { a->cne, a->nom, a->prenom };
+        for (int c = 0; c < 3; c++) {
             GtkWidget *lbl = gtk_label_new(vals[c]);
             gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
             gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);
-            if (W[c] > 0) gtk_widget_set_size_request(lbl, W[c], -1);
-            if (c <= 1 || c == 4) gtk_widget_add_css_class(lbl, "num-tabular");
-            if (c == 0) gtk_widget_add_css_class(lbl, "stu-mod-title");
+            gtk_widget_set_size_request(lbl, W[c + 1], -1);
+            if (c == 1) gtk_widget_set_hexpand(lbl, TRUE);
+            if (c == 0) gtk_widget_add_css_class(lbl, "num-tabular");
+            if (sv_ui->em_sg[c + 1]) gtk_size_group_add_widget(sv_ui->em_sg[c + 1], lbl);
             gtk_box_append(GTK_BOX(row), lbl);
         }
 
-        GtkWidget *chk = gtk_check_button_new_with_label("Present");
+        GtkWidget *w_fil = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+        gtk_widget_set_size_request(w_fil, W[4], -1);
+        GtkWidget *p_fil = gtk_label_new(fil);
+        gtk_widget_add_css_class(p_fil, "pill-badge");
+        gtk_widget_add_css_class(p_fil, (i % 2 == 0) ? "pill-blue" : "pill-lav");
+        gtk_widget_add_css_class(p_fil, "num-tabular");
+        gtk_box_append(GTK_BOX(w_fil), p_fil);
+        if (sv_ui->em_sg[4]) gtk_size_group_add_widget(sv_ui->em_sg[4], w_fil);
+        gtk_box_append(GTK_BOX(row), w_fil);
+
+        GtkWidget *chk = gtk_check_button_new_with_label("Présent");
         gtk_check_button_set_active(GTK_CHECK_BUTTON(chk), a->present ? TRUE : FALSE);
         gtk_widget_set_size_request(chk, W[5], -1);
+        if (sv_ui->em_sg[5]) gtk_size_group_add_widget(sv_ui->em_sg[5], chk);
 
         SvCheckCtx *cctx = g_new0(SvCheckCtx, 1);
         cctx->sv_ui       = sv_ui;
@@ -1050,23 +1089,31 @@ static void sv_remplir_liste_emargement(EspaceSurveillantUI *sv_ui) {
             sv_afficher_msg(sv_ui->em_verif_lbl, NULL, 0);
         } else if (trouves == 0) {
             sv_afficher_msg(sv_ui->em_verif_lbl,
-                            "Verification entree : aucun etudiant inscrit dans cette salle pour cette recherche.",
+                            "Vérification entrée : aucun étudiant inscrit dans cette salle pour cette recherche.",
                             1);
         } else if (trouves == 1) {
             const SurvEtudiantAppel *a = &sv_ui->appel[premier_idx];
             char okm[192];
             snprintf(okm, sizeof(okm),
-                     "Autorise : %s %s (%s) — %s N%d — Place N° %d (Rangee R%d)",
+                     "Autorisé : %s %s (%s) — %s N%d — Place N° %d (Rangée R%d)",
                      a->nom, a->prenom, a->cne, a->filiere, a->niveau, a->place, a->rangee);
             sv_afficher_msg(sv_ui->em_verif_lbl, okm, 0);
         } else {
             char okm[128];
             snprintf(okm, sizeof(okm),
-                     "%d etudiant(s) trouve(s) dans cette salle.", trouves);
+                     "%d étudiant%s trouvé%s dans cette salle.",
+                     trouves, trouves > 1 ? "s" : "", trouves > 1 ? "s" : "");
             sv_afficher_msg(sv_ui->em_verif_lbl, okm, 0);
         }
     }
     sv_rafraichir_compteur_emargement(sv_ui);
+}
+
+static const char *sv_classe_pill_incident(const char *type_inc) {
+    if (type_inc == NULL) return "pill-sand";
+    if (strstr(type_inc, "Retard") != NULL) return "pill-sand";
+    if (strstr(type_inc, "fraude") != NULL || strstr(type_inc, "Absence") != NULL) return "pill-coral";
+    return "pill-blue";
 }
 
 static void sv_remplir_incidents_liste(EspaceSurveillantUI *sv_ui) {
@@ -1074,25 +1121,52 @@ static void sv_remplir_incidents_liste(EspaceSurveillantUI *sv_ui) {
     SurvIncident incs[MAX_SURV_INCIDENTS];
     int n = sv_charger_incidents_seance(sv_ui, incs, MAX_SURV_INCIDENTS);
 
+    if (sv_ui->inc_count_lbl != NULL) {
+        char cb[32];
+        snprintf(cb, sizeof(cb), "%d incident%s", n, n > 1 ? "s" : "");
+        gtk_label_set_text(GTK_LABEL(sv_ui->inc_count_lbl), cb);
+        gtk_widget_remove_css_class(sv_ui->inc_count_lbl, "pill-mint");
+        gtk_widget_remove_css_class(sv_ui->inc_count_lbl, "pill-sand");
+        gtk_widget_add_css_class(sv_ui->inc_count_lbl, n == 0 ? "pill-mint" : "pill-sand");
+    }
+
     if (n == 0) {
-        GtkWidget *lbl = gtk_label_new("Aucun incident enregistre pour cette seance.");
-        gtk_widget_add_css_class(lbl, "muted");
-        gtk_widget_set_halign(lbl, GTK_ALIGN_START);
-        gtk_box_append(GTK_BOX(sv_ui->inc_list_box), lbl);
+        GtkWidget *empty = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+        gtk_widget_set_halign(empty, GTK_ALIGN_CENTER);
+        gtk_widget_set_margin_top(empty, 18);
+        gtk_widget_set_margin_bottom(empty, 18);
+
+        GtkWidget *chk_circle = gtk_label_new("✓");
+        gtk_widget_add_css_class(chk_circle, "surv-empty-circle");
+        gtk_widget_set_halign(chk_circle, GTK_ALIGN_CENTER);
+
+        GtkWidget *lbl = gtk_label_new("Aucun incident enregistré");
+        gtk_widget_add_css_class(lbl, "section-title");
+        gtk_widget_set_halign(lbl, GTK_ALIGN_CENTER);
+
+        GtkWidget *sub = gtk_label_new("Le déroulement de cette séance est normal.");
+        gtk_widget_add_css_class(sub, "muted");
+        gtk_widget_set_halign(sub, GTK_ALIGN_CENTER);
+
+        gtk_box_append(GTK_BOX(empty), chk_circle);
+        gtk_box_append(GTK_BOX(empty), lbl);
+        gtk_box_append(GTK_BOX(empty), sub);
+        gtk_box_append(GTK_BOX(sv_ui->inc_list_box), empty);
         return;
     }
 
     for (int i = 0; i < n; i++) {
-        GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+        GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
         gtk_widget_add_css_class(card, "surv-inc-card");
 
         GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         GtkWidget *tb = gtk_label_new(incs[i].type_incident);
-        gtk_widget_add_css_class(tb, "surv-badge-amber");
+        gtk_widget_add_css_class(tb, "pill-badge");
+        gtk_widget_add_css_class(tb, sv_classe_pill_incident(incs[i].type_incident));
 
         char meta[96];
         snprintf(meta, sizeof(meta), "%s%s  •  %s",
-                 incs[i].cne_etudiant[0] ? "CNE : " : "Incident general",
+                 incs[i].cne_etudiant[0] ? "CNE : " : "Incident général",
                  incs[i].cne_etudiant, incs[i].horodatage);
         GtkWidget *ml = gtk_label_new(meta);
         gtk_widget_add_css_class(ml, "muted");
@@ -1102,6 +1176,7 @@ static void sv_remplir_incidents_liste(EspaceSurveillantUI *sv_ui) {
 
         GtkWidget *ob = gtk_label_new(incs[i].observation);
         gtk_label_set_wrap(GTK_LABEL(ob), TRUE);
+        gtk_label_set_xalign(GTK_LABEL(ob), 0.0f);
         gtk_widget_set_halign(ob, GTK_ALIGN_START);
 
         gtk_box_append(GTK_BOX(card), top);
@@ -1137,8 +1212,8 @@ static void sv_selectionner_seance(EspaceSurveillantUI *sv_ui, int idx, int maj_
     if (sv_ui->salle_legende_lbl) {
         char leg[192];
         snprintf(leg, sizeof(leg),
-                 "Effectif convoque : %d etudiant(s) sur %d places disponibles.",
-                 sc->nb_attendus, sc->capacite_salle);
+                 "Effectif convoqué : %d étudiant%s sur %d places disponibles.",
+                 sc->nb_attendus, sc->nb_attendus > 1 ? "s" : "", sc->capacite_salle);
         gtk_label_set_text(GTK_LABEL(sv_ui->salle_legende_lbl), leg);
     }
     if (sv_ui->salle_drawing_area) {
@@ -1239,13 +1314,14 @@ static void on_enregistrer_emargement_clicked(GtkButton *b, gpointer data) {
     if (ok) {
         int p = 0;
         for (int i = 0; i < sv_ui->nb_appel; i++) if (sv_ui->appel[i].present) p++;
+        int abs = sv_ui->nb_appel - p;
         char msg[160];
         snprintf(msg, sizeof(msg),
-                 "Emargement enregistre dans SQLite3 (%d present(s), %d absent(s)).",
-                 p, sv_ui->nb_appel - p);
+                 "Émargement enregistré dans SQLite3 (%d présent%s, %d absent%s).",
+                 p, p > 1 ? "s" : "", abs, abs > 1 ? "s" : "");
         sv_afficher_msg(sv_ui->em_msg_lbl, msg, 0);
     } else {
-        sv_afficher_msg(sv_ui->em_msg_lbl, "Erreur lors de la sauvegarde de l'emargement.", 1);
+        sv_afficher_msg(sv_ui->em_msg_lbl, "Erreur lors de la sauvegarde de l'émargement.", 1);
     }
 }
 
@@ -1254,9 +1330,14 @@ static void on_enregistrer_incident_clicked(GtkButton *b, gpointer data) {
     EspaceSurveillantUI *sv_ui = (EspaceSurveillantUI *)data;
     if (sv_ui->nb_seances == 0) return;
 
-    const char *obs = gtk_editable_get_text(GTK_EDITABLE(sv_ui->inc_obs_entry));
+    GtkTextBuffer *tbuf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(sv_ui->inc_obs_view));
+    GtkTextIter it_start, it_end;
+    gtk_text_buffer_get_bounds(tbuf, &it_start, &it_end);
+    char *obs_alloc = gtk_text_buffer_get_text(tbuf, &it_start, &it_end, FALSE);
+    const char *obs = obs_alloc;
     const char *cne = gtk_editable_get_text(GTK_EDITABLE(sv_ui->inc_cne_entry));
     if (obs == NULL || obs[0] == '\0') {
+        g_free(obs_alloc);
         sv_afficher_msg(sv_ui->inc_msg_lbl, "Veuillez saisir une observation pour l'incident.", 1);
         return;
     }
@@ -1290,11 +1371,12 @@ static void on_enregistrer_incident_clicked(GtkButton *b, gpointer data) {
         ok = (sqlite3_step(st) == SQLITE_DONE);
         sqlite3_finalize(st);
     }
+    g_free(obs_alloc);
 
     if (ok) {
         gtk_editable_set_text(GTK_EDITABLE(sv_ui->inc_cne_entry), "");
-        gtk_editable_set_text(GTK_EDITABLE(sv_ui->inc_obs_entry), "");
-        sv_afficher_msg(sv_ui->inc_msg_lbl, "Incident enregistre et ajoute au PV.", 0);
+        gtk_text_buffer_set_text(tbuf, "", 0);
+        sv_afficher_msg(sv_ui->inc_msg_lbl, "Incident enregistré et ajouté au PV.", 0);
         sv_remplir_incidents_liste(sv_ui);
     } else {
         sv_afficher_msg(sv_ui->inc_msg_lbl, "Impossible d'enregistrer l'incident.", 1);
@@ -1308,11 +1390,11 @@ static void on_sv_pv_save_done(GObject *src, GAsyncResult *res, gpointer data) {
         char *path = g_file_get_path(file);
         int ok = sv_exporter_pv_pdf(sv_ui, path);
         GtkAlertDialog *dlg = gtk_alert_dialog_new(
-            "%s", ok ? "Proces-Verbal PDF genere" : "Echec de generation du PV");
+            "%s", ok ? "Procès-Verbal PDF généré" : "Échec de génération du PV");
         char det[512];
         snprintf(det, sizeof(det),
-                 ok ? "Le Proces-Verbal officiel a ete enregistre :\n%s"
-                    : "Impossible d'ecrire le fichier :\n%s", path);
+                 ok ? "Le Procès-Verbal officiel a été enregistré :\n%s"
+                    : "Impossible d'écrire le fichier :\n%s", path);
         gtk_alert_dialog_set_detail(dlg, det);
         gtk_alert_dialog_show(dlg, GTK_WINDOW(sv_ui->app_ui->fenetre));
         g_object_unref(dlg);
@@ -1325,12 +1407,12 @@ static void on_telecharger_pv_pdf_clicked(GtkButton *b, gpointer data) {
     (void)b;
     EspaceSurveillantUI *sv_ui = (EspaceSurveillantUI *)data;
     if (sv_ui->nb_seances == 0) {
-        sv_afficher_msg(sv_ui->inc_msg_lbl, "Aucune seance affectee pour generer un PV.", 1);
+        sv_afficher_msg(sv_ui->inc_msg_lbl, "Aucune séance affectée pour générer un PV.", 1);
         return;
     }
 
     GtkFileDialog *dlg = gtk_file_dialog_new();
-    gtk_file_dialog_set_title(dlg, "Telecharger le Proces-Verbal (.pdf)");
+    gtk_file_dialog_set_title(dlg, "Télécharger le Procès-Verbal (.pdf)");
     char init_name[96];
     snprintf(init_name, sizeof(init_name), "PV_surveillance_ex%d.pdf",
              sv_ui->seances[sv_ui->idx_seance_sel].id_examen);
@@ -1364,7 +1446,8 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
     char nom_complet[110];
     snprintf(nom_complet, sizeof(nom_complet), "%s %s", sv_ui->prenom_surv, sv_ui->nom_surv);
     char cnt_s[48];
-    snprintf(cnt_s, sizeof(cnt_s), "%d seance(s) affectee(s)", sv_ui->nb_seances);
+    snprintf(cnt_s, sizeof(cnt_s), "%d séance%s affectée%s",
+             sv_ui->nb_seances, sv_ui->nb_seances > 1 ? "s" : "", sv_ui->nb_seances > 1 ? "s" : "");
 
     gtk_label_set_text(GTK_LABEL(sv_ui->sb_avatar_lbl), init);
     gtk_label_set_text(GTK_LABEL(sv_ui->sb_nom_lbl),    nom_complet);
@@ -1385,6 +1468,10 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
     sv_vider_box(sv_ui->edt_list_box);
     sv_vider_box(sv_ui->salles_list_box);
 
+    /* Calculer d'abord la prochaine séance pour le liseré 3px #234E87 */
+    sv_maj_chronometre(sv_ui);
+
+    static const char *PASTEL_HOR[4] = { "pill-blue", "pill-lav", "pill-sand", "pill-mint" };
     const char *items[MAX_SURV_SEANCES + 1];
     char buf_items[MAX_SURV_SEANCES][192];
     for (int i = 0; i < sv_ui->nb_seances; i++) {
@@ -1398,12 +1485,15 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
         /* Carte Onglet 1 : cliquable -> ouvre directement l'émargement */
         GtkWidget *b1 = gtk_button_new();
         gtk_widget_add_css_class(b1, "surv-seance-card");
+        if (i == sv_ui->chrono_idx_seance)
+            gtk_widget_add_css_class(b1, "surv-seance-next");
         GtkWidget *r1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
 
         char hor[40];
-        snprintf(hor, sizeof(hor), "%s\n%s-%s", sc->date_exam, sc->heure_debut, sc->heure_fin);
+        snprintf(hor, sizeof(hor), "%s\n%s – %s", sc->date_exam, sc->heure_debut, sc->heure_fin);
         GtkWidget *b_hor = gtk_label_new(hor);
         gtk_widget_add_css_class(b_hor, "stu-badge-time");
+        gtk_widget_add_css_class(b_hor, PASTEL_HOR[i % 4]);
         gtk_widget_add_css_class(b_hor, "num-tabular");
         gtk_label_set_justify(GTK_LABEL(b_hor), GTK_JUSTIFY_CENTER);
         gtk_widget_set_valign(b_hor, GTK_ALIGN_CENTER);
@@ -1414,8 +1504,9 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
         gtk_widget_add_css_class(t1, "stu-mod-title");
         gtk_widget_set_halign(t1, GTK_ALIGN_START);
         char m1[160];
-        snprintf(m1, sizeof(m1), "%s Niveau %d  •  Salle : %s (%d places)  •  %d etudiant(s) attendus",
-                 sc->filiere, sc->niveau, sc->nom_salle, sc->capacite_salle, sc->nb_attendus);
+        snprintf(m1, sizeof(m1), "%s Niveau %d  •  Salle : %s (%d places)  •  %d étudiant%s attendu%s",
+                 sc->filiere, sc->niveau, sc->nom_salle, sc->capacite_salle,
+                 sc->nb_attendus, sc->nb_attendus > 1 ? "s" : "", sc->nb_attendus > 1 ? "s" : "");
         GtkWidget *l1 = gtk_label_new(m1);
         gtk_widget_add_css_class(l1, "muted");
         gtk_widget_add_css_class(l1, "num-tabular");
@@ -1423,7 +1514,7 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
         gtk_box_append(GTK_BOX(col1), t1);
         gtk_box_append(GTK_BOX(col1), l1);
 
-        GtkWidget *cta = gtk_label_new("Ouvrir emargement >");
+        GtkWidget *cta = gtk_label_new("Ouvrir émargement →");
         gtk_widget_add_css_class(cta, "stu-pill-soft");
         gtk_widget_set_valign(cta, GTK_ALIGN_CENTER);
 
@@ -1461,7 +1552,7 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
         gtk_widget_add_css_class(lm2, "stu-mod-title");
         gtk_widget_set_halign(lm2, GTK_ALIGN_START);
         char inf2[64];
-        snprintf(inf2, sizeof(inf2), "%s (%s - %s)", sc->date_exam, sc->heure_debut, sc->heure_fin);
+        snprintf(inf2, sizeof(inf2), "%s (%s – %s)", sc->date_exam, sc->heure_debut, sc->heure_fin);
         GtkWidget *li2 = gtk_label_new(inf2);
         gtk_widget_add_css_class(li2, "muted");
         gtk_widget_add_css_class(li2, "num-tabular");
@@ -1480,9 +1571,9 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
     }
 
     if (sv_ui->nb_seances == 0) {
-        items[0] = "Aucune seance affectee";
+        items[0] = "Aucune séance affectée";
         items[1] = NULL;
-        GtkWidget *v = gtk_label_new("Aucune seance de surveillance affectee a votre compte.");
+        GtkWidget *v = gtk_label_new("Aucune séance de surveillance affectée à votre compte.");
         gtk_widget_add_css_class(v, "muted");
         gtk_box_append(GTK_BOX(sv_ui->edt_list_box), v);
     } else {
@@ -1496,7 +1587,6 @@ static void sv_rafraichir_tout(EspaceSurveillantUI *sv_ui) {
                             G_LIST_MODEL(gtk_string_list_new(items)));
     sv_ui->em_sync_lock = 0;
 
-    sv_maj_chronometre(sv_ui);
     if (sv_ui->timer_id == 0) {
         sv_ui->timer_id = g_timeout_add_seconds(1, on_sv_timer_tick, sv_ui);
     }
@@ -1515,17 +1605,18 @@ static GtkWidget *creer_onglet_surv_dashboard(EspaceSurveillantUI *sv_ui) {
     gtk_widget_set_margin_start(wrap, 24);
     gtk_widget_set_margin_end(wrap, 24);
 
-    /* Bandeau Chronomètre en direct */
-    sv_ui->chrono_banner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    /* Bandeau Chronomètre en direct : blanc -> bleu glacier + barre gauche 4px #234E87 */
+    sv_ui->chrono_banner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_add_css_class(sv_ui->chrono_banner, "stu-next-banner");
 
     GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    sv_ui->chrono_badge_lbl = gtk_label_new("SURVEILLANCE");
-    gtk_widget_add_css_class(sv_ui->chrono_badge_lbl, "stu-next-badge");
+    sv_ui->chrono_badge_lbl = gtk_label_new("PROCHAINE SURVEILLANCE");
+    gtk_widget_add_css_class(sv_ui->chrono_badge_lbl, "stu-next-micro");
     GtkWidget *sp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(sp, TRUE);
     sv_ui->chrono_time_lbl = gtk_label_new("00:00:00");
-    gtk_widget_add_css_class(sv_ui->chrono_time_lbl, "stu-countdown-pill");
+    gtk_widget_add_css_class(sv_ui->chrono_time_lbl, "pill-badge");
+    gtk_widget_add_css_class(sv_ui->chrono_time_lbl, "pill-sand");
     gtk_widget_add_css_class(sv_ui->chrono_time_lbl, "num-tabular");
     gtk_box_append(GTK_BOX(top), sv_ui->chrono_badge_lbl);
     gtk_box_append(GTK_BOX(top), sp);
@@ -1544,8 +1635,9 @@ static GtkWidget *creer_onglet_surv_dashboard(EspaceSurveillantUI *sv_ui) {
     gtk_box_append(GTK_BOX(txt), sv_ui->chrono_title_lbl);
     gtk_box_append(GTK_BOX(txt), sv_ui->chrono_meta_lbl);
 
-    sv_ui->chrono_btn_emarger = gtk_button_new_with_label("Feuille d'emargement");
+    sv_ui->chrono_btn_emarger = gtk_button_new_with_label("Feuille d'émargement");
     gtk_widget_add_css_class(sv_ui->chrono_btn_emarger, "btn-primary");
+    gtk_widget_add_css_class(sv_ui->chrono_btn_emarger, "stu-btn-compact");
     gtk_widget_set_valign(sv_ui->chrono_btn_emarger, GTK_ALIGN_END);
     g_signal_connect(sv_ui->chrono_btn_emarger, "clicked",
                      G_CALLBACK(on_chrono_emarger_clicked), sv_ui);
@@ -1560,7 +1652,7 @@ static GtkWidget *creer_onglet_surv_dashboard(EspaceSurveillantUI *sv_ui) {
     gtk_widget_add_css_class(t, "stu-main-title");
     gtk_widget_set_halign(t, GTK_ALIGN_START);
     GtkWidget *st = gtk_label_new(
-        "Cliquez sur une seance pour ouvrir directement sa feuille d'emargement.");
+        "Cliquez sur une séance pour ouvrir directement sa feuille d'émargement.");
     gtk_widget_add_css_class(st, "muted");
     gtk_widget_set_halign(st, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(wrap), t);
@@ -1594,7 +1686,7 @@ static GtkWidget *creer_onglet_surv_salles(EspaceSurveillantUI *sv_ui) {
     GtkWidget *g_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(g_card, "card");
     gtk_widget_set_size_request(g_card, 320, -1);
-    GtkWidget *gl = gtk_label_new("Salles affectees");
+    GtkWidget *gl = gtk_label_new("Salles affectées");
     gtk_widget_add_css_class(gl, "section-title");
     gtk_widget_set_halign(gl, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(g_card), gl);
@@ -1624,7 +1716,8 @@ static GtkWidget *creer_onglet_surv_salles(EspaceSurveillantUI *sv_ui) {
                                    sv_dessiner_plan_salle, sv_ui, NULL);
 
     sv_ui->salle_legende_lbl = gtk_label_new("");
-    gtk_widget_add_css_class(sv_ui->salle_legende_lbl, "muted");
+    gtk_widget_add_css_class(sv_ui->salle_legende_lbl, "pill-badge");
+    gtk_widget_add_css_class(sv_ui->salle_legende_lbl, "pill-mint");
     gtk_widget_add_css_class(sv_ui->salle_legende_lbl, "num-tabular");
     gtk_widget_set_halign(sv_ui->salle_legende_lbl, GTK_ALIGN_START);
 
@@ -1646,7 +1739,7 @@ static GtkWidget *creer_onglet_surv_emargement(EspaceSurveillantUI *sv_ui) {
     gtk_widget_set_margin_start(wrap, 24);
     gtk_widget_set_margin_end(wrap, 24);
 
-    GtkWidget *t = gtk_label_new("Emargement & Presences des Etudiants");
+    GtkWidget *t = gtk_label_new("Émargement & Présences des Étudiants");
     gtk_widget_add_css_class(t, "stu-main-title");
     gtk_widget_set_halign(t, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(wrap), t);
@@ -1655,7 +1748,7 @@ static GtkWidget *creer_onglet_surv_emargement(EspaceSurveillantUI *sv_ui) {
     GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     gtk_widget_add_css_class(bar, "card");
 
-    static const char *VIDE[2] = { "Aucune seance", NULL };
+    static const char *VIDE[2] = { "Aucune séance", NULL };
     sv_ui->em_combo_seance = gtk_drop_down_new_from_strings(VIDE);
     gtk_widget_set_size_request(sv_ui->em_combo_seance, 330, -1);
     g_signal_connect(sv_ui->em_combo_seance, "notify::selected",
@@ -1663,12 +1756,12 @@ static GtkWidget *creer_onglet_surv_emargement(EspaceSurveillantUI *sv_ui) {
 
     sv_ui->em_search_entry = gtk_search_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(sv_ui->em_search_entry),
-                                   "Verifier a l'entree : CNE ou Nom...");
+                                   "Vérifier à l'entrée : CNE ou Nom...");
     gtk_widget_set_hexpand(sv_ui->em_search_entry, TRUE);
     g_signal_connect(sv_ui->em_search_entry, "changed",
                      G_CALLBACK(on_em_search_changed), sv_ui);
 
-    GtkWidget *b_save = gtk_button_new_with_label("Enregistrer l'emargement");
+    GtkWidget *b_save = gtk_button_new_with_label("Enregistrer l'émargement");
     gtk_widget_add_css_class(b_save, "btn-primary");
     g_signal_connect(b_save, "clicked",
                      G_CALLBACK(on_enregistrer_emargement_clicked), sv_ui);
@@ -1688,26 +1781,44 @@ static GtkWidget *creer_onglet_surv_emargement(EspaceSurveillantUI *sv_ui) {
     gtk_widget_set_visible(sv_ui->em_msg_lbl, FALSE);
     gtk_box_append(GTK_BOX(wrap), sv_ui->em_msg_lbl);
 
-    /* Carte tableau + compteur dynamique */
-    GtkWidget *tbl_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    /* Carte tableau compacte + 3 pastilles distinctes */
+    GtkWidget *tbl_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_add_css_class(tbl_card, "card");
-    gtk_widget_set_vexpand(tbl_card, TRUE);
+    gtk_widget_set_vexpand(tbl_card, FALSE);
+    gtk_widget_set_valign(tbl_card, GTK_ALIGN_START);
 
-    GtkWidget *cnt_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    sv_ui->em_compteur_lbl = gtk_label_new("Presents : 0  |  Absents : 0  |  Total : 0");
-    gtk_widget_add_css_class(sv_ui->em_compteur_lbl, "badge-status");
-    gtk_widget_add_css_class(sv_ui->em_compteur_lbl, "num-tabular");
-    gtk_box_append(GTK_BOX(cnt_row), sv_ui->em_compteur_lbl);
+    GtkWidget *cnt_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    sv_ui->em_cnt_pres_lbl = gtk_label_new("Présents : 0");
+    gtk_widget_add_css_class(sv_ui->em_cnt_pres_lbl, "pill-badge");
+    gtk_widget_add_css_class(sv_ui->em_cnt_pres_lbl, "pill-mint");
+    gtk_widget_add_css_class(sv_ui->em_cnt_pres_lbl, "num-tabular");
+
+    sv_ui->em_cnt_abs_lbl = gtk_label_new("Absents : 0");
+    gtk_widget_add_css_class(sv_ui->em_cnt_abs_lbl, "pill-badge");
+    gtk_widget_add_css_class(sv_ui->em_cnt_abs_lbl, "pill-coral");
+    gtk_widget_add_css_class(sv_ui->em_cnt_abs_lbl, "num-tabular");
+
+    sv_ui->em_cnt_tot_lbl = gtk_label_new("Total convoqué : 0");
+    gtk_widget_add_css_class(sv_ui->em_cnt_tot_lbl, "pill-badge");
+    gtk_widget_add_css_class(sv_ui->em_cnt_tot_lbl, "pill-royal");
+    gtk_widget_add_css_class(sv_ui->em_cnt_tot_lbl, "num-tabular");
+
+    gtk_box_append(GTK_BOX(cnt_row), sv_ui->em_cnt_pres_lbl);
+    gtk_box_append(GTK_BOX(cnt_row), sv_ui->em_cnt_abs_lbl);
+    gtk_box_append(GTK_BOX(cnt_row), sv_ui->em_cnt_tot_lbl);
     gtk_box_append(GTK_BOX(tbl_card), cnt_row);
 
-    static const char *COLS[6] = { "Place", "CNE", "Nom", "Prenom", "Filiere", "Present" };
-    static const int W[6]      = { 75, 130, 140, 140, 95, 95 };
+    static const char *COLS[6] = { "PLACE", "CNE", "NOM", "PRÉNOM", "FILIÈRE", "PRÉSENT" };
+    static const int W[6]      = { 92, 130, 140, 140, 100, 95 };
     GtkWidget *hd = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_add_css_class(hd, "table-header");
     for (int c = 0; c < 6; c++) {
+        sv_ui->em_sg[c] = gtk_size_group_new(GTK_SIZE_GROUP_HORIZONTAL);
         GtkWidget *lbl = gtk_label_new(COLS[c]);
         gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
         gtk_widget_set_size_request(lbl, W[c], -1);
+        if (c == 2) gtk_widget_set_hexpand(lbl, TRUE);
+        gtk_size_group_add_widget(sv_ui->em_sg[c], lbl);
         gtk_box_append(GTK_BOX(hd), lbl);
     }
 
@@ -1716,11 +1827,20 @@ static GtkWidget *creer_onglet_surv_emargement(EspaceSurveillantUI *sv_ui) {
     gtk_widget_add_css_class(sv_ui->em_list_box, "table-box");
 
     GtkWidget *sc = gtk_scrolled_window_new();
-    gtk_widget_set_vexpand(sc, TRUE);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(sc), TRUE);
+    gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(sc), 440);
+    gtk_widget_set_vexpand(sc, FALSE);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sc), sv_ui->em_list_box);
+
+    GtkWidget *help_lbl = gtk_label_new(
+        "Cochez chaque étudiant présent à l'entrée ou en salle, puis cliquez sur « Enregistrer l'émargement ».");
+    gtk_widget_add_css_class(help_lbl, "muted");
+    gtk_widget_set_halign(help_lbl, GTK_ALIGN_START);
 
     gtk_box_append(GTK_BOX(tbl_card), hd);
     gtk_box_append(GTK_BOX(tbl_card), sc);
+    gtk_box_append(GTK_BOX(tbl_card), help_lbl);
     gtk_box_append(GTK_BOX(wrap), tbl_card);
     return wrap;
 }
@@ -1734,13 +1854,13 @@ static GtkWidget *creer_onglet_surv_incidents(EspaceSurveillantUI *sv_ui) {
     gtk_widget_set_margin_end(wrap, 24);
 
     GtkWidget *hd_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-    GtkWidget *t = gtk_label_new("Incidents & Proces-Verbal (PV) Officiel");
+    GtkWidget *t = gtk_label_new("Incidents & Procès-Verbal (PV) Officiel");
     gtk_widget_add_css_class(t, "stu-main-title");
     gtk_widget_set_hexpand(t, TRUE);
     gtk_widget_set_halign(t, GTK_ALIGN_START);
 
-    GtkWidget *b_pv = gtk_button_new_with_label("Telecharger le Proces-Verbal (.pdf)");
-    gtk_widget_add_css_class(b_pv, "btn-primary");
+    GtkWidget *b_pv = gtk_button_new_with_label("Télécharger le PV (.pdf)");
+    gtk_widget_add_css_class(b_pv, "stu-btn-outline");
     g_signal_connect(b_pv, "clicked",
                      G_CALLBACK(on_telecharger_pv_pdf_clicked), sv_ui);
 
@@ -1749,21 +1869,36 @@ static GtkWidget *creer_onglet_surv_incidents(EspaceSurveillantUI *sv_ui) {
     gtk_box_append(GTK_BOX(wrap), hd_row);
 
     GtkWidget *split = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
-    gtk_widget_set_vexpand(split, TRUE);
+    gtk_widget_set_vexpand(split, FALSE);
+    gtk_widget_set_valign(split, GTK_ALIGN_START);
 
-    /* Formulaire d'incident */
+    /* Formulaire d'incident compact à gauche */
     GtkWidget *form_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_add_css_class(form_card, "card");
-    gtk_widget_set_size_request(form_card, 370, -1);
+    gtk_widget_set_size_request(form_card, 390, -1);
+    gtk_widget_set_valign(form_card, GTK_ALIGN_START);
+
+    GtkWidget *f_hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    GtkWidget *f_ico_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(f_ico_box, "kpi-ico");
+    gtk_widget_add_css_class(f_ico_box, "kpi-ico-sand");
+    GtkWidget *f_ico = gtk_image_new_from_icon_name("dialog-warning-symbolic");
+    gtk_widget_set_halign(f_ico, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(f_ico, GTK_ALIGN_CENTER);
+    gtk_widget_set_vexpand(f_ico, TRUE);
+    gtk_box_append(GTK_BOX(f_ico_box), f_ico);
 
     GtkWidget *ft = gtk_label_new("Signaler un incident");
     gtk_widget_add_css_class(ft, "section-title");
     gtk_widget_set_halign(ft, GTK_ALIGN_START);
-    gtk_box_append(GTK_BOX(form_card), ft);
+    gtk_widget_set_valign(ft, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(f_hdr), f_ico_box);
+    gtk_box_append(GTK_BOX(f_hdr), ft);
+    gtk_box_append(GTK_BOX(form_card), f_hdr);
 
-    GtkWidget *ls = gtk_label_new("Seance concernee");
+    GtkWidget *ls = gtk_label_new("Séance concernée");
     gtk_widget_add_css_class(ls, "field-label"); gtk_widget_set_halign(ls, GTK_ALIGN_START);
-    static const char *VIDE[2] = { "Aucune seance", NULL };
+    static const char *VIDE[2] = { "Aucune séance", NULL };
     sv_ui->inc_combo_seance = gtk_drop_down_new_from_strings(VIDE);
     g_signal_connect(sv_ui->inc_combo_seance, "notify::selected",
                      G_CALLBACK(on_sv_combo_seance_changed), sv_ui);
@@ -1772,16 +1907,20 @@ static GtkWidget *creer_onglet_surv_incidents(EspaceSurveillantUI *sv_ui) {
     gtk_widget_add_css_class(lt, "field-label"); gtk_widget_set_halign(lt, GTK_ALIGN_START);
     sv_ui->inc_type_combo = gtk_drop_down_new_from_strings(TYPES_INCIDENT);
 
-    GtkWidget *lc = gtk_label_new("CNE etudiant concerne (optionnel)");
+    GtkWidget *lc = gtk_label_new("CNE étudiant concerné (optionnel)");
     gtk_widget_add_css_class(lc, "field-label"); gtk_widget_set_halign(lc, GTK_ALIGN_START);
     sv_ui->inc_cne_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(sv_ui->inc_cne_entry), "ex: M1234567");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(sv_ui->inc_cne_entry), "ex : M12345678");
 
     GtkWidget *lo = gtk_label_new("Observation");
     gtk_widget_add_css_class(lo, "field-label"); gtk_widget_set_halign(lo, GTK_ALIGN_START);
-    sv_ui->inc_obs_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(sv_ui->inc_obs_entry),
-                                   "Decrivez l'incident constate...");
+    GtkWidget *obs_frame = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(obs_frame, "stu-obs-frame");
+    sv_ui->inc_obs_view = gtk_text_view_new();
+    gtk_widget_add_css_class(sv_ui->inc_obs_view, "stu-obs-view");
+    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(sv_ui->inc_obs_view), GTK_WRAP_WORD_CHAR);
+    gtk_widget_set_size_request(sv_ui->inc_obs_view, -1, 88);
+    gtk_box_append(GTK_BOX(obs_frame), sv_ui->inc_obs_view);
 
     sv_ui->inc_msg_lbl = gtk_label_new("");
     gtk_label_set_wrap(GTK_LABEL(sv_ui->inc_msg_lbl), TRUE);
@@ -1799,26 +1938,44 @@ static GtkWidget *creer_onglet_surv_incidents(EspaceSurveillantUI *sv_ui) {
     gtk_box_append(GTK_BOX(form_card), lc);
     gtk_box_append(GTK_BOX(form_card), sv_ui->inc_cne_entry);
     gtk_box_append(GTK_BOX(form_card), lo);
-    gtk_box_append(GTK_BOX(form_card), sv_ui->inc_obs_entry);
+    gtk_box_append(GTK_BOX(form_card), obs_frame);
     gtk_box_append(GTK_BOX(form_card), sv_ui->inc_msg_lbl);
     gtk_box_append(GTK_BOX(form_card), b_inc);
 
-    /* Liste des incidents */
-    GtkWidget *list_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    /* Liste des incidents à droite (compacte et rassurante) */
+    GtkWidget *list_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_widget_add_css_class(list_card, "card");
     gtk_widget_set_hexpand(list_card, TRUE);
-    gtk_widget_set_vexpand(list_card, TRUE);
+    gtk_widget_set_valign(list_card, GTK_ALIGN_START);
 
-    GtkWidget *lt2 = gtk_label_new("Incidents enregistres pour la seance");
+    GtkWidget *l_hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    GtkWidget *lt2 = gtk_label_new("Incidents enregistrés pour la séance");
     gtk_widget_add_css_class(lt2, "section-title");
+    gtk_widget_set_hexpand(lt2, TRUE);
     gtk_widget_set_halign(lt2, GTK_ALIGN_START);
-    gtk_box_append(GTK_BOX(list_card), lt2);
+    sv_ui->inc_count_lbl = gtk_label_new("0 incident");
+    gtk_widget_add_css_class(sv_ui->inc_count_lbl, "pill-badge");
+    gtk_widget_add_css_class(sv_ui->inc_count_lbl, "pill-mint");
+    gtk_widget_add_css_class(sv_ui->inc_count_lbl, "num-tabular");
+    gtk_box_append(GTK_BOX(l_hdr), lt2);
+    gtk_box_append(GTK_BOX(l_hdr), sv_ui->inc_count_lbl);
+    gtk_box_append(GTK_BOX(list_card), l_hdr);
 
     GtkWidget *sc = gtk_scrolled_window_new();
-    gtk_widget_set_vexpand(sc, TRUE);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(sc), TRUE);
+    gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(sc), 340);
+    gtk_widget_set_vexpand(sc, FALSE);
     sv_ui->inc_list_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sc), sv_ui->inc_list_box);
     gtk_box_append(GTK_BOX(list_card), sc);
+
+    GtkWidget *note = gtk_label_new(
+        "Tous les incidents enregistrés ici sont automatiquement inclus dans le Procès-Verbal PDF officiel de la séance.");
+    gtk_widget_add_css_class(note, "surv-info-note");
+    gtk_label_set_wrap(GTK_LABEL(note), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(note), 0.0f);
+    gtk_box_append(GTK_BOX(list_card), note);
 
     gtk_box_append(GTK_BOX(split), form_card);
     gtk_box_append(GTK_BOX(split), list_card);
@@ -1865,13 +2022,13 @@ GtkWidget *espace_surveillant_creer(AppUI *app_ui, GCallback on_logout_cb) {
     static const char *NAV_LBL[SURV_NAV_COUNT] = {
         "Tableau de bord",
         "Mes Salles",
-        "Emargement",
+        "Émargement",
         "Incidents & PV"
     };
     static const char *NAV_ICO[SURV_NAV_COUNT] = {
         "view-grid-symbolic",
         "go-home-symbolic",
-        "emblem-ok-symbolic",
+        "view-list-symbolic",
         "document-edit-symbolic"
     };
 
@@ -1930,8 +2087,9 @@ GtkWidget *espace_surveillant_creer(AppUI *app_ui, GCallback on_logout_cb) {
     gtk_box_append(GTK_BOX(p_top), sv_ui->sb_avatar_lbl);
     gtk_box_append(GTK_BOX(p_top), p_txt);
 
-    GtkWidget *b_out = gtk_button_new_with_label("Deconnexion");
+    GtkWidget *b_out = gtk_button_new_with_label("Déconnexion");
     gtk_widget_add_css_class(b_out, "btn-logout");
+    gtk_widget_add_css_class(b_out, "stu-btn-compact");
     g_signal_connect(b_out, "clicked", on_logout_cb, app_ui);
 
     gtk_box_append(GTK_BOX(p_card), p_top);
@@ -1957,7 +2115,7 @@ GtkWidget *espace_surveillant_creer(AppUI *app_ui, GCallback on_logout_cb) {
     gtk_box_append(GTK_BOX(tb_txt), tb_tit);
     gtk_box_append(GTK_BOX(tb_txt), sv_ui->topbar_sub_lbl);
 
-    GtkWidget *b_pv_top = gtk_button_new_with_label("Generer le PV (.pdf)");
+    GtkWidget *b_pv_top = gtk_button_new_with_label("Générer le PV (.pdf)");
     gtk_widget_add_css_class(b_pv_top, "btn-primary");
     gtk_widget_set_valign(b_pv_top, GTK_ALIGN_CENTER);
     g_signal_connect(b_pv_top, "clicked",

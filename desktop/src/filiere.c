@@ -13,13 +13,13 @@ typedef struct DefFiliere {
 } DefFiliere;
 
 static const DefFiliere FILIERES_ENSAH[NB_FILIERES_ENSAH] = {
-    { "GI",   "Genie Informatique" },
-    { "ID",   "Ingenierie des Donnees" },
+    { "GI",   "Génie Informatique" },
+    { "ID",   "Ingénierie des Données" },
     { "TDIA", "Transformation Digitale et Intelligence Artificielle" },
-    { "GC",   "Genie Civil" },
-    { "GEER", "Genie Energetique et Energies Renouvelables" },
-    { "GEE",  "Genie de l'Eau et de l'Environnement" },
-    { "GM",   "Genie Mecanique" }
+    { "GC",   "Génie Civil" },
+    { "GEER", "Génie Énergétique et Énergies Renouvelables" },
+    { "GEE",  "Génie de l'Eau et de l'Environnement" },
+    { "GM",   "Génie Mécanique" }
 };
 
 /* Données fictives réalistes et distinctes pour chaque filière (5 étudiants / filière) */
@@ -88,40 +88,40 @@ typedef struct ModuleSeed {
 
 static const ModuleSeed SEEDS_MODULES[] = {
     /* GI — Génie Informatique */
-    { "GI",   "Algorithmique et Structures",     1, 1, 120 },
-    { "GI",   "Architecture des Ordinateurs",    1, 2, 120 },
-    { "GI",   "Systemes d'Exploitation",         2, 3, 120 },
-    { "GI",   "Genie Logiciel et Architecture",  3, 5, 120 },
+    { "GI",   "Algorithmique et Structures de Données", 1, 1, 120 },
+    { "GI",   "Architecture des Ordinateurs",           1, 2, 120 },
+    { "GI",   "Systèmes d'Exploitation",                2, 3, 120 },
+    { "GI",   "Génie Logiciel et Architecture",         3, 5, 120 },
     /* ID — Ingénierie des Données */
-    { "ID",   "Bases de Donnees Avancees",       1, 1, 120 },
-    { "ID",   "Entrepots de Donnees et ETL",     1, 2, 120 },
-    { "ID",   "Big Data et Calcul Distribue",    2, 3, 120 },
-    { "ID",   "Data Mining et Visualisation",    3, 5, 120 },
+    { "ID",   "Bases de Données Avancées",              1, 1, 120 },
+    { "ID",   "Entrepôts de Données et ETL",            1, 2, 120 },
+    { "ID",   "Big Data et Calcul Distribué",           2, 3, 120 },
+    { "ID",   "Data Mining et Visualisation",           3, 5, 120 },
     /* TDIA — Transformation Digitale & IA */
-    { "TDIA", "Apprentissage Automatique (ML)",  1, 1, 120 },
-    { "TDIA", "Deep Learning et Vision",         1, 2, 120 },
-    { "TDIA", "Traitement du Langage Naturel",   2, 3, 120 },
-    { "TDIA", "Cloud et Transformation Digitale",3, 5, 120 },
+    { "TDIA", "Apprentissage Automatique (ML)",         1, 1, 120 },
+    { "TDIA", "Deep Learning et Vision",                1, 2, 120 },
+    { "TDIA", "Traitement du Langage Naturel",          2, 3, 120 },
+    { "TDIA", "Cloud et Transformation Digitale",       3, 5, 120 },
     /* GC — Génie Civil */
-    { "GC",   "Resistance des Materiaux (RDM)",  1, 1, 120 },
-    { "GC",   "Beton Arme et Precontraint",      1, 2, 120 },
-    { "GC",   "Geotechnique et Mecanique Sols",  2, 3, 120 },
-    { "GC",   "Ouvrages d'Art et Charpente",     3, 5, 120 },
+    { "GC",   "Résistance des Matériaux (RDM)",         1, 1, 120 },
+    { "GC",   "Béton Armé et Précontraint",             1, 2, 120 },
+    { "GC",   "Géotechnique et Mécanique des Sols",     2, 3, 120 },
+    { "GC",   "Ouvrages d'Art et Charpente",            3, 5, 120 },
     /* GEER — Génie Énergétique & Énergies Renouvelables */
-    { "GEER", "Thermodynamique Appliquee",       1, 1, 120 },
-    { "GEER", "Systemes Photovoltaiques",        1, 2, 120 },
-    { "GEER", "Energie Eolienne et Hydraulique", 2, 3, 120 },
-    { "GEER", "Efficacite Energetique & Smart",  3, 5, 120 },
+    { "GEER", "Thermodynamique Appliquée",              1, 1, 120 },
+    { "GEER", "Systèmes Photovoltaïques",               1, 2, 120 },
+    { "GEER", "Énergie Éolienne et Hydraulique",        2, 3, 120 },
+    { "GEER", "Efficacité Énergétique & Smart Grids",   3, 5, 120 },
     /* GEE — Génie de l'Eau et de l'Environnement */
-    { "GEE",  "Hydrologie et Hydrogeologie",     1, 1, 120 },
-    { "GEE",  "Hydraulique Urbaine et Reseaux",  1, 2, 120 },
-    { "GEE",  "Traitement des Eaux Usees",       2, 3, 120 },
-    { "GEE",  "Gestion des Dechets & Impact",    3, 5, 120 },
+    { "GEE",  "Hydrologie et Hydrogéologie",            1, 1, 120 },
+    { "GEE",  "Hydraulique Urbaine et Réseaux",         1, 2, 120 },
+    { "GEE",  "Traitement des Eaux Usées",              2, 3, 120 },
+    { "GEE",  "Gestion des Déchets & Impact",           3, 5, 120 },
     /* GM — Génie Mécanique */
-    { "GM",   "Mecanique des Milieux Continus",  1, 1, 120 },
-    { "GM",   "Fabrication Mecanique et FAO",    1, 2, 120 },
-    { "GM",   "Conception Assistee (CAO)",       2, 3, 120 },
-    { "GM",   "Vibrations et Maintenance Ind.",  3, 5, 120 }
+    { "GM",   "Mécanique des Milieux Continus",         1, 1, 120 },
+    { "GM",   "Fabrication Mécanique et FAO",           1, 2, 120 },
+    { "GM",   "Conception Assistée (CAO)",              2, 3, 120 },
+    { "GM",   "Vibrations et Maintenance Ind.",         3, 5, 120 }
 };
 
 static void copier_str(char *dst, const char *src, size_t max) {
@@ -145,7 +145,7 @@ void filiere_initialiser_ensah(sqlite3 *db) {
         return;
     }
 
-    /* Enregistrer les 7 filières officielles */
+    /* Enregistrer / mettre à jour les 7 filières officielles avec accents UTF-8 */
     for (int i = 0; i < NB_FILIERES_ENSAH; i++) {
         sqlite3_stmt *st = NULL;
         if (sqlite3_prepare_v2(db,
@@ -155,6 +155,15 @@ void filiere_initialiser_ensah(sqlite3 *db) {
             sqlite3_bind_text(st, 2, FILIERES_ENSAH[i].nom_complet, -1, SQLITE_STATIC);
             sqlite3_step(st);
             sqlite3_finalize(st);
+        }
+        sqlite3_stmt *upf = NULL;
+        if (sqlite3_prepare_v2(db,
+                "UPDATE filieres SET nom_complet = ? WHERE code = ?;",
+                -1, &upf, NULL) == SQLITE_OK) {
+            sqlite3_bind_text(upf, 1, FILIERES_ENSAH[i].nom_complet, -1, SQLITE_STATIC);
+            sqlite3_bind_text(upf, 2, FILIERES_ENSAH[i].code,        -1, SQLITE_STATIC);
+            sqlite3_step(upf);
+            sqlite3_finalize(upf);
         }
     }
 
@@ -408,7 +417,7 @@ int filiere_importer_vrais_etudiants(sqlite3 *db, const char *code_filiere,
 
     if (resume) {
         snprintf(resume, taille_resume,
-                 "%s : %d fictif(s) remplaces, %d vrai(s) etudiant(s) importes (%d ignores).",
+                 "%s : %d fictif(s) remplacés, %d vrai(s) étudiant(s) importés (%d ignorés).",
                  code_filiere, suppr, ajoutes, ignores);
     }
     return ajoutes;

@@ -80,6 +80,7 @@ typedef struct AppUI {
     GtkWidget *fil_etu_niveau;
     GtkWidget *fil_msg;
     int        fil_etu_id_sel;
+    GtkSizeGroup *fil_sg[5];
 
     /* --- Page Étudiants --- */
     GtkWidget *etu_recherche;
@@ -94,6 +95,7 @@ typedef struct AppUI {
     GtkWidget *etu_niveau;
     GtkWidget *etu_msg;
     int        etu_id_sel;
+    GtkSizeGroup *etu_sg[6];
 
     /* --- Page Modules --- */
     GtkWidget *mod_recherche;
@@ -107,6 +109,7 @@ typedef struct AppUI {
     GtkWidget *mod_duree;
     GtkWidget *mod_msg;
     int        mod_id_sel;
+    GtkSizeGroup *mod_sg[6];
 
     /* --- Page Salles --- */
     GtkWidget *sal_dispo_seulement;
@@ -117,6 +120,7 @@ typedef struct AppUI {
     GtkWidget *sal_msg;
     GtkWidget *sal_examens_liste;
     int        sal_id_sel;
+    GtkSizeGroup *sal_sg[5];
 
     /* --- Page Surveillants --- */
     GtkWidget *surv_recherche;
@@ -126,6 +130,7 @@ typedef struct AppUI {
     GtkWidget *surv_email;
     GtkWidget *surv_msg;
     int        surv_id_sel;
+    GtkSizeGroup *surv_sg[5];
 
     /* --- Page Planification --- */
     GtkWidget *ex_combo_module;

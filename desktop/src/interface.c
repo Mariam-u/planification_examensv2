@@ -1,10 +1,10 @@
 /* interface.c — Application Desktop GTK4 (Modern Dashboard UI)
- * Palette ENSAH Officielle (Bleu Marine, Bleu Roi, Azur & Glacier) :
- * #F4F7FB, #FFFFFF, #CBD5E1, #1B4F9C, #0B2545, #0284C7, #DBEAFE, #0F172A, #475569.
+ * Charte Unifiée Bleu Royal ENSAH (#234E87) & Perle Doux (#F6F8FB).
  * Connectée en temps réel à SQLite et à tous les modules métier. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include "interface.h"
 #include "espace_etudiant.h"
 #include "espace_surveillant.h"
@@ -30,267 +30,276 @@ typedef struct InfoPage {
 
 static const InfoPage PAGES[8] = {
     { "dashboard",     "Tableau de bord",   "view-grid-symbolic",
-      "Tableau de bord", "Indicateurs en temps reel et repartition des examens" },
-    { "filieres",      "Filieres ENSAH",    "applications-science-symbolic",
-      "Filieres du cycle ingenieur ENSAH", "7 filieres, effectifs dedies et affectation des etudiants" },
-    { "etudiants",     "Etudiants",         "system-users-symbolic",
-      "Gestion des etudiants", "Ajout, modification, recherche CNE/nom, tri et filieres" },
+      "Tableau de bord", "Indicateurs en temps réel et répartition des examens" },
+    { "filieres",      "Filières ENSAH",    "applications-science-symbolic",
+      "Filières du cycle ingénieur ENSAH", "7 filières, effectifs dédiés et affectation des étudiants" },
+    { "etudiants",     "Étudiants",         "system-users-symbolic",
+      "Gestion des étudiants", "Ajout, modification, recherche CNE/nom, tri et filières" },
     { "modules",       "Modules",           "accessories-dictionary-symbolic",
-      "Gestion des modules", "Referentiel pedagogique, niveaux et gestion des inscrits" },
+      "Gestion des modules", "Référentiel pédagogique, niveaux et gestion des inscrits" },
     { "salles",        "Salles",            "go-home-symbolic",
-      "Gestion des salles", "Capacites, disponibilites et examens affectes" },
+      "Gestion des salles", "Capacités, disponibilités et examens affectés" },
     { "surveillants",  "Surveillants",      "avatar-default-symbolic",
-      "Gestion des surveillants", "Equipe de surveillance et charge de surveillances" },
+      "Gestion des surveillants", "Équipe de surveillance et charge de surveillances" },
     { "planification", "Planification",     "x-office-calendar-symbolic",
-      "Planification des examens", "Programmation avec detection automatique des conflits" },
+      "Planification des examens", "Programmation avec détection automatique des conflits" },
     { "generation",    "Planning & Export", "document-print-symbolic",
-      "Generation, impression & export", "Planning consolide, impression et export CSV / PDF" }
+      "Génération, impression & export", "Planning consolidé, impression et export CSV / PDF" }
 };
 
 /* ------------------------------------------------------------------ */
-/*  Thème CSS Modern Dashboard UI                                     */
+/*  Thème CSS Unifié PlanifExamens Pro — ENSAH (#234E87 + #F6F8FB)    */
 /* ------------------------------------------------------------------ */
 
 static const char *CSS_DASHBOARD =
     "* { font-family: 'Inter', 'DM Sans', 'Segoe UI', 'Roboto', 'Cantarell', sans-serif; }"
-    "window { background-color: #F4F7FB; color: #0F172A; }"
+    "window { background-color: #F6F8FB; color: #162033; }"
     ".num-tabular, .stat-value, .edt-pill, .edt-meta, entry, spinbutton, calendar {"
     "  font-variant-numeric: tabular-nums;"
     "}"
     "entry, passwordentry, spinbutton, dropdown > button {"
-    "  background-color: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1;"
+    "  background-color: #FFFFFF; color: #162033; border: 1px solid #DCE4EE;"
     "  border-radius: 10px; padding: 6px 10px;"
     "}"
+    "entry placeholder, text placeholder { color: #94A3B8; }"
     "entry:focus, passwordentry:focus-within, spinbutton:focus-within {"
-    "  border-color: #1B4F9C; box-shadow: 0 0 0 2px rgba(27, 79, 156, 0.20);"
+    "  border-color: #234E87; box-shadow: 0 0 0 2px rgba(35, 78, 135, 0.14);"
     "}"
-    "calendar { background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 12px; padding: 6px; }"
-    "calendar:selected { background-color: #1B4F9C; color: #FFFFFF; border-radius: 8px; }"
-    ".sidebar { background-color: #FFFFFF; padding: 20px 14px; border-right: 1px solid #CBD5E1; }"
-    ".brand-title { color: #0B2545; font-size: 17px; font-weight: 700; }"
-    ".brand-sub { color: #1B4F9C; font-size: 11px; font-weight: 700; letter-spacing: 0.7px; }"
-    ".nav-btn { background: transparent; color: #475569; border: none; border-left: 3px solid transparent;"
-    "           border-radius: 0 10px 10px 0; padding: 10px 14px; font-size: 13.5px; font-weight: 500;"
-    "           transition: all 180ms ease; }"
-    ".nav-btn:hover { background-color: #F4F7FB; color: #0B2545; }"
-    ".nav-btn.active { background-color: #DBEAFE; color: #0B2545; font-weight: 700;"
-    "                  border-left: 3px solid #1B4F9C; }"
-    ".topbar { background-color: #FFFFFF; padding: 16px 26px; border-bottom: 1px solid #CBD5E1; }"
-    ".page-title { font-size: 20px; font-weight: 700; color: #0B2545; }"
-    ".page-subtitle { font-size: 12.5px; color: #475569; }"
-    ".badge-status { background-color: #DBEAFE; color: #0B2545; border: 1px solid #BFDBFE;"
-    "                border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; }"
-    ".card { background-color: #FFFFFF; border-radius: 14px; padding: 16px 18px;"
-    "        border: 1px solid #CBD5E1; box-shadow: 0 2px 10px rgba(11, 37, 69, 0.05); }"
-    ".stat-card { border-top: 3px solid #1B4F9C; }"
-    ".stat-label { color: #475569; font-size: 11.5px; font-weight: 700; letter-spacing: 0.3px; }"
-    ".stat-value { color: #0B2545; font-size: 26px; font-weight: 700; }"
-    ".section-title { font-size: 15px; font-weight: 700; color: #0B2545; }"
-    ".field-label { font-size: 12px; font-weight: 600; color: #0F172A; }"
-    ".muted { color: #475569; font-size: 12.5px; }"
-    ".table-header { background-color: #F4F7FB; color: #0B2545; border: 1px solid #CBD5E1;"
-    "                border-bottom: none; border-radius: 10px 10px 0 0;"
-    "                padding: 10px 12px; font-size: 12px; font-weight: 700; }"
-    ".table-box { border: 1px solid #CBD5E1; border-radius: 0 0 10px 10px; background: #FFFFFF; }"
-    ".table-box row { padding: 8px 12px; border-bottom: 1px solid #F1F5F9; transition: background 120ms; }"
-    ".table-box row:hover { background-color: #F8FAFC; }"
-    ".table-box row:selected { background-color: #DBEAFE; color: #0B2545; }"
-    ".btn-primary { background: #1B4F9C; color: #FFFFFF; border: none; border-radius: 10px;"
-    "               padding: 9px 15px; font-weight: 600; transition: all 150ms; }"
-    ".btn-primary:hover { background: #0B2545; }"
-    ".btn-secondary { background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 10px;"
-    "                 padding: 9px 15px; font-weight: 600; transition: all 150ms; }"
-    ".btn-secondary:hover { background: #F4F7FB; border-color: #1B4F9C; color: #0B2545; }"
-    ".btn-danger { background: #DC2626; color: #FFFFFF; border: none; border-radius: 10px;"
-    "              padding: 9px 15px; font-weight: 600; }"
-    ".btn-danger:hover { background: #B91C1C; }"
-    ".btn-success { background: #0284C7; color: #FFFFFF; border: none; border-radius: 10px;"
-    "               padding: 9px 15px; font-weight: 600; }"
-    ".btn-success:hover { background: #0369A1; }"
-    ".msg-ok { color: #0B2545; background: #DBEAFE; border: 1px solid #1B4F9C;"
-    "          border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 600; }"
-    ".msg-err { color: #9B2C2C; background: #FEF2F2; border: 1px solid #FECACA;"
-    "           border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 600; }"
-    ".filiere-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px;"
-    "                padding: 10px 14px; transition: all 160ms ease; }"
-    ".filiere-card:hover { border-color: #1B4F9C; background: #F4F7FB; }"
-    ".filiere-card.active { border-color: #1B4F9C; background: #DBEAFE;"
-    "                       box-shadow: 0 3px 10px rgba(27, 79, 156, 0.16); }"
-    ".filiere-code { background: #1B4F9C; color: #FFFFFF; border-radius: 6px;"
-    "                padding: 2px 8px; font-size: 11px; font-weight: 700; }"
-    ".filiere-count { color: #0B2545; font-size: 12px; font-weight: 700; }"
-    ".edt-corner { background: #0B2545; color: #DBEAFE; border: 1px solid #0B2545; border-radius: 10px;"
-    "              padding: 10px 12px; font-size: 12px; font-weight: 700; }"
-    ".edt-col-head { background: #1B4F9C; color: #FFFFFF; border-radius: 10px;"
-    "                padding: 10px 12px; font-size: 12.5px; font-weight: 700; }"
-    ".edt-row-head { background: #0B2545; color: #FFFFFF; border: 1px solid #0B2545; border-radius: 10px;"
-    "                padding: 10px 12px; font-size: 12px; font-weight: 700; }"
-    ".edt-cell { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 6px; }"
-    ".edt-cell-empty { background: #FFFFFF; border: 1px dashed #CBD5E1; }"
-    ".edt-exam-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-left: 4px solid #1B4F9C;"
-    "                 border-radius: 8px; padding: 7px 9px; transition: all 140ms ease; }"
-    ".edt-exam-card:hover { background: #DBEAFE; border-color: #1B4F9C; }"
-    ".edt-exam-card.selected { background: #DBEAFE; border-color: #0B2545;"
-    "                          box-shadow: 0 2px 8px rgba(27, 79, 156, 0.22); }"
-    ".edt-fil-GI { border-left-color: #1B4F9C; }"
-    ".edt-fil-ID { border-left-color: #0B2545; }"
-    ".edt-fil-TDIA { border-left-color: #0284C7; }"
-    ".edt-fil-GC { border-left-color: #D97706; }"
-    ".edt-fil-GEER { border-left-color: #0369A1; }"
-    ".edt-fil-GEE { border-left-color: #475569; }"
-    ".edt-fil-GM { border-left-color: #2563EB; }"
-    ".edt-pill { background: #DBEAFE; color: #0B2545; border: 1px solid #BFDBFE; border-radius: 5px;"
-    "            padding: 1px 6px; font-size: 10.5px; font-weight: 700; }"
-    ".edt-mod-title { font-size: 12px; font-weight: 700; color: #0F172A; }"
-    ".edt-meta { font-size: 11px; color: #475569; }"
-    ".edt-fil-section { background: #FFFFFF; border: 1px solid #CBD5E1; border-top: 4px solid #1B4F9C;"
-    "                   border-radius: 12px; padding: 12px 14px; }"
-    /* --- Page de Connexion ENSAH (Bleu Marine, Bleu Roi & Glacier) --- */
-    ".login-bg { background: linear-gradient(135deg, #F4F7FB 0%, #E0F2FE 48%, #DBEAFE 100%); }"
-    ".login-deco-circle { background: rgba(27, 79, 156, 0.14); border-radius: 999px; }"
-    ".login-deco-panel { background: rgba(255, 255, 255, 0.72); border: 1px solid #BFDBFE; border-radius: 28px; }"
-    ".login-card { background: #FFFFFF; border-radius: 20px; padding: 34px 36px;"
-    "              border: 1px solid #CBD5E1;"
-    "              box-shadow: 0 18px 42px rgba(11, 37, 69, 0.10); }"
-    ".login-title { font-size: 22px; font-weight: 700; color: #0B2545; }"
-    ".role-pill { background: #FFFFFF; color: #475569; border: 1px solid #CBD5E1;"
-    "             border-radius: 999px; padding: 9px 14px; font-weight: 600; transition: all 150ms; }"
-    ".role-pill:hover { background: #F4F7FB; color: #0B2545; }"
-    ".role-pill.active { background: #1B4F9C; color: #FFFFFF; border-color: #1B4F9C;"
-    "                    box-shadow: 0 4px 12px rgba(27, 79, 156, 0.25); }"
-    ".sidebar-user { background: #F4F7FB; border: 1px solid #CBD5E1; border-radius: 12px; padding: 10px 12px; }"
-    ".sidebar-user-name { color: #0F172A; font-size: 12.5px; font-weight: 700; }"
-    ".sidebar-user-role { color: #1B4F9C; font-size: 11px; font-weight: 700; }"
-    ".btn-logout { background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 10px;"
-    "              padding: 8px 12px; font-size: 12.5px; font-weight: 600; transition: all 150ms; }"
-    ".btn-logout:hover { background: #F4F7FB; border-color: #1B4F9C; color: #0B2545; }"
-    /* --- Espace Étudiant & Surveillant (3 colonnes) --- */
-    ".stu-sidebar { background: #FFFFFF; padding: 22px 16px; border-right: 1px solid #CBD5E1; }"
-    ".stu-logo-badge { background: #0B2545; color: #FFFFFF; border-radius: 10px;"
-    "                  padding: 7px 10px; font-size: 13px; font-weight: 700; }"
-    ".stu-nav-btn { background: transparent; color: #475569; border: none;"
-    "               border-left: 3px solid transparent; border-radius: 0 10px 10px 0;"
-    "               padding: 10px 14px; font-size: 13.5px; font-weight: 500; transition: all 160ms; }"
-    ".stu-nav-btn:hover { background: #F4F7FB; color: #0B2545; }"
-    ".stu-nav-btn.active { background: #DBEAFE; color: #0B2545; font-weight: 700;"
-    "                      border-left: 3px solid #1B4F9C; }"
-    ".stu-notif-pill { background: #1B4F9C; color: #FFFFFF; border-radius: 999px;"
+    "calendar { background: #FFFFFF; color: #162033; border: 1px solid #E6ECF2; border-radius: 12px; padding: 6px; }"
+    "calendar:selected { background-color: #234E87; color: #FFFFFF; border-radius: 8px; }"
+    /* --- Barres latérales unifiées (Admin / Étudiant / Surveillant) --- */
+    ".sidebar, .stu-sidebar { background-color: #FFFFFF; padding: 20px 14px; border-right: 1px solid #E6ECF2; }"
+    ".stu-logo-badge { background: #234E87; color: #FFFFFF; border-radius: 10px;"
+    "                  min-width: 34px; min-height: 34px; padding: 6px 9px; font-size: 13px; font-weight: 700; }"
+    ".brand-title { color: #162033; font-size: 16px; font-weight: 700; }"
+    ".brand-sub { color: #64748B; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; }"
+    ".nav-btn, .stu-nav-btn { background: transparent; color: #475569; opacity: 1; border: none;"
+    "                         border-left: 3px solid transparent; border-radius: 0 10px 10px 0;"
+    "                         padding: 9px 12px; font-size: 13.5px; font-weight: 500; transition: all 150ms ease; }"
+    ".nav-btn image, .stu-nav-btn image, .nav-btn label, .stu-nav-btn label { color: #475569; opacity: 1; }"
+    ".nav-btn:hover, .stu-nav-btn:hover { background-color: #F6F8FB; color: #162033; }"
+    ".nav-btn:hover image, .stu-nav-btn:hover image, .nav-btn:hover label, .stu-nav-btn:hover label { color: #162033; }"
+    ".nav-btn.active, .stu-nav-btn.active { background-color: #EEF4FB; color: #162033; font-weight: 600;"
+    "                                       border-left: 3px solid #234E87; }"
+    ".nav-btn.active image, .stu-nav-btn.active image, .nav-btn.active label, .stu-nav-btn.active label { color: #234E87; }"
+    ".stu-notif-pill { background: #234E87; color: #FFFFFF; border-radius: 999px;"
     "                  padding: 1px 7px; font-size: 11px; font-weight: 700; }"
-    ".stu-profile-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 16px;"
-    "                    padding: 14px; box-shadow: 0 4px 14px rgba(11, 37, 69, 0.05); }"
-    ".stu-avatar { background: #DBEAFE; color: #0B2545; border: 1px solid #BFDBFE;"
-    "              border-radius: 999px; min-width: 38px; min-height: 38px;"
-    "              font-size: 13px; font-weight: 700; }"
-    ".stu-avatar-lg { background: #DBEAFE; color: #0B2545; border: 2px solid #1B4F9C;"
-    "                 border-radius: 999px; min-width: 62px; min-height: 62px;"
-    "                 font-size: 20px; font-weight: 700; }"
-    ".stu-profile-name { color: #0B2545; font-size: 13px; font-weight: 700; }"
-    ".stu-profile-meta { color: #475569; font-size: 11px; }"
-    ".stu-centre-canvas { background: #F4F7FB; }"
-    ".stu-right-panel { background: #FFFFFF; padding: 20px 18px; border-left: 1px solid #CBD5E1; }"
-    ".stu-main-title { font-size: 20px; font-weight: 700; color: #0B2545; }"
-    ".stu-sub-title { font-size: 15px; font-weight: 700; color: #0B2545; }"
-    ".stu-week-label { font-size: 14px; font-weight: 600; color: #475569; }"
-    ".stu-icon-btn { background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1;"
+    ".stu-nav-btn.active .stu-notif-pill { color: #FFFFFF; }"
+    ".sidebar-user, .stu-profile-card { background: #F8FAFC; border: 1px solid #E6ECF2; border-radius: 14px; padding: 12px; }"
+    ".stu-avatar { background: #EAF2FC; color: #234E87; border: 1px solid #D6E4F5;"
+    "              border-radius: 999px; min-width: 36px; min-height: 36px; font-size: 12.5px; font-weight: 700; }"
+    ".stu-avatar-lg { background: #EAF2FC; color: #234E87; border: 2px solid #234E87;"
+    "                 border-radius: 999px; min-width: 60px; min-height: 60px; font-size: 19px; font-weight: 700; }"
+    ".sidebar-user-name, .stu-profile-name { color: #162033; font-size: 13px; font-weight: 700; }"
+    ".sidebar-user-role { color: #234E87; font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; }"
+    ".stu-profile-meta { color: #64748B; font-size: 11px; }"
+    /* --- Topbars & Titres --- */
+    ".topbar, .stu-topbar { background-color: #FFFFFF; padding: 14px 24px; border-bottom: 1px solid #E6ECF2; }"
+    ".page-title, .stu-main-title { font-size: 20px; font-weight: 700; color: #162033; }"
+    ".page-subtitle { font-size: 12.5px; color: #64748B; }"
+    ".stu-sub-title { font-size: 15px; font-weight: 700; color: #162033; }"
+    ".section-title { font-size: 15px; font-weight: 700; color: #162033; }"
+    ".field-label { font-size: 12px; font-weight: 600; color: #162033; }"
+    ".muted { color: #64748B; font-size: 12.5px; }"
+    ".badge-status { background-color: #EEF4FB; color: #234E87; border: 1px solid #D6E4F5;"
+    "                border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; }"
+    ".status-dot-mint { color: #2F9B82; font-size: 11px; }"
+    /* --- Cartes, KPI & Tableaux --- */
+    ".card { background-color: #FFFFFF; border-radius: 14px; padding: 16px 18px;"
+    "        border: 1px solid #E6ECF2; box-shadow: 0 2px 8px rgba(22, 32, 51, 0.03); }"
+    ".stat-card { border: 1px solid #E6ECF2; }"
+    ".stat-label { color: #64748B; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }"
+    ".stat-value { color: #162033; font-size: 25px; font-weight: 700; }"
+    ".import-banner { background-color: #FFFFFF; border: 1px solid #E6ECF2; border-left: 4px solid #234E87;"
+    "                 border-radius: 14px; padding: 14px 18px; }"
+    ".kpi-ico { min-width: 34px; min-height: 34px; border-radius: 10px; padding: 6px; }"
+    ".kpi-ico-blue { background: #EAF2FC; color: #3B74B8; }"
+    ".kpi-ico-lav  { background: #F2EFFC; color: #7261C9; }"
+    ".kpi-ico-mint { background: #E9F6F2; color: #2F9B82; }"
+    ".kpi-ico-teal { background: #E9F6F2; color: #1E6B5A; }"
+    ".kpi-ico-sand { background: #FDF5E7; color: #C88A2E; }"
+    ".table-header { background-color: #F6F8FB; color: #64748B; border: 1px solid #E6ECF2;"
+    "                border-bottom: none; border-radius: 10px 10px 0 0;"
+    "                padding: 9px 14px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.3px; }"
+    ".table-box { border: 1px solid #E6ECF2; border-radius: 0 0 10px 10px; background: #FFFFFF; padding: 0; }"
+    ".table-box row { padding: 8px 14px; margin: 0; border-bottom: 1px solid #EEF2F7; transition: background 120ms; }"
+    ".table-box row:hover { background-color: #F8FAFC; }"
+    ".table-box row:selected { background-color: #EEF4FB; color: #162033; }"
+    /* --- Hiérarchie des Boutons (#234E87 Primaire, Blanc/Poudré Secondaire, Corail Pâle Danger) --- */
+    ".btn-primary, .stu-btn-solid { background: #234E87; color: #FFFFFF; border: 1px solid #234E87;"
+    "                               border-radius: 10px; padding: 8px 15px; font-size: 13px; font-weight: 600; transition: all 150ms; }"
+    ".btn-primary:hover, .stu-btn-solid:hover { background: #1C4070; border-color: #1C4070; }"
+    ".btn-primary:active, .stu-btn-solid:active { background: #17355D; border-color: #17355D; }"
+    ".btn-secondary, .stu-btn-outline, .btn-logout {"
+    "  background: #FFFFFF; color: #162033; border: 1px solid #DCE4EE; border-radius: 10px;"
+    "  padding: 8px 14px; font-size: 13px; font-weight: 600; transition: all 150ms;"
+    "}"
+    ".btn-secondary:hover, .stu-btn-outline:hover, .btn-logout:hover { background: #F8FAFC; border-color: #234E87; color: #234E87; }"
+    ".btn-success { background: #EEF4FB; color: #234E87; border: 1px solid #D6E4F5; border-radius: 10px;"
+    "               padding: 8px 14px; font-size: 13px; font-weight: 600; transition: all 150ms; }"
+    ".btn-success:hover { background: #EAF2FC; border-color: #234E87; }"
+    ".btn-danger { background: #FCEEEE; color: #A64242; border: 1px solid #F2CECE; border-radius: 10px;"
+    "              padding: 8px 14px; font-size: 13px; font-weight: 600; transition: all 150ms; }"
+    ".btn-danger:hover { background: #F9E0E0; border-color: #D96C6C; }"
+    ".stu-btn-compact { padding: 6px 12px; font-size: 12.5px; border-radius: 9px; }"
+    ".msg-ok { color: #1E6B5A; background: #E9F6F2; border: 1px solid #C2E8DC;"
+    "          border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 600; }"
+    ".msg-err { color: #A64242; background: #FCEEEE; border: 1px solid #F2CECE;"
+    "           border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 600; }"
+    /* --- Pastels sémantiques universels --- */
+    ".pill-badge { border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 700; }"
+    ".pill-blue  { background: #EAF2FC; color: #3B74B8; border: 1px solid #D2E3F8; }"
+    ".pill-lav   { background: #F2EFFC; color: #7261C9; border: 1px solid #E1DBFA; }"
+    ".pill-mint  { background: #E9F6F2; color: #1E6B5A; border: 1px solid #C6EAE0; }"
+    ".pill-sand  { background: #FDF5E7; color: #8C5E17; border: 1px solid #F3E0BE; }"
+    ".pill-coral { background: #FCEEEE; color: #A64242; border: 1px solid #F2CECE; }"
+    ".pill-royal { background: #EEF4FB; color: #234E87; border: 1px solid #D6E4F5; }"
+    /* --- Filières & Grille Planning Admin (douce, sans aplats sombres) --- */
+    ".filiere-card { background: #FFFFFF; border: 1px solid #E6ECF2; border-left: 3px solid transparent;"
+    "                border-radius: 12px; padding: 10px 12px; transition: all 150ms ease; }"
+    ".filiere-card:hover { border-color: #CBD5E1; background: #F8FAFC; }"
+    ".filiere-card.active { border-color: #D6E4F5; border-left: 3px solid #234E87; background: #EEF4FB; }"
+    ".filiere-code { background: #EAF2FC; color: #234E87; border: 1px solid #D6E4F5; border-radius: 6px;"
+    "                padding: 2px 8px; font-size: 11px; font-weight: 700; }"
+    ".filiere-count { color: #64748B; font-size: 11.5px; font-weight: 600; }"
+    ".edt-corner { background: #F6F8FB; color: #64748B; border: 1px solid #E6ECF2; border-radius: 10px;"
+    "              padding: 9px 10px; font-size: 11.5px; font-weight: 700; }"
+    ".edt-col-head { background: #EEF4FB; color: #162033; border: 1px solid #DCE4EE; border-radius: 10px;"
+    "                padding: 9px 10px; font-size: 12px; font-weight: 700; }"
+    ".edt-row-head { background: #F6F8FB; color: #162033; border: 1px solid #E6ECF2; border-radius: 10px;"
+    "                padding: 9px 10px; font-size: 11.5px; font-weight: 700; }"
+    ".edt-cell { background: #F8FAFC; border: 1px solid #E6ECF2; border-radius: 10px; padding: 6px; }"
+    ".edt-cell-empty { background: #FFFFFF; border: 1px dashed #DCE4EE; }"
+    ".edt-exam-card { background: #FFFFFF; border: 1px solid #E6ECF2; border-left: 3px solid #3B74B8;"
+    "                 border-radius: 9px; padding: 8px 10px; transition: all 140ms ease; }"
+    ".edt-exam-card:hover { background: #F8FAFC; border-color: #234E87; }"
+    ".edt-exam-card.selected { background: #EEF4FB; border-color: #234E87; }"
+    ".edt-niv-1 { border-left-color: #3B74B8; }"
+    ".edt-niv-2 { border-left-color: #7261C9; }"
+    ".edt-niv-3 { border-left-color: #2F9B82; }"
+    ".edt-pill { background: #EAF2FC; color: #234E87; border: 1px solid #D6E4F5; border-radius: 999px;"
+    "            padding: 1px 7px; font-size: 10.5px; font-weight: 700; }"
+    ".edt-mod-title { font-size: 12px; font-weight: 700; color: #162033; }"
+    ".edt-meta { font-size: 11px; color: #64748B; }"
+    ".edt-fil-section { background: #FFFFFF; border: 1px solid #E6ECF2; border-radius: 14px; padding: 14px 16px; }"
+    /* --- Page de Connexion ENSAH --- */
+    ".login-bg { background: linear-gradient(135deg, #F6F8FB 0%, #EEF4FB 52%, #EAF2FC 100%); }"
+    ".login-deco-circle { background: rgba(35, 78, 135, 0.08); border-radius: 999px; }"
+    ".login-deco-panel { background: rgba(255, 255, 255, 0.80); border: 1px solid #E6ECF2; border-radius: 28px; }"
+    ".login-card { background: #FFFFFF; border-radius: 20px; padding: 34px 36px;"
+    "              border: 1px solid #E6ECF2; box-shadow: 0 16px 40px rgba(22, 32, 51, 0.07); }"
+    ".login-title { font-size: 22px; font-weight: 700; color: #162033; }"
+    ".role-pill { background: #FFFFFF; color: #64748B; border: 1px solid #DCE4EE;"
+    "             border-radius: 999px; padding: 8px 14px; font-weight: 600; transition: all 150ms; }"
+    ".role-pill:hover { background: #F6F8FB; color: #162033; border-color: #CBD5E1; }"
+    ".role-pill.active { background: #234E87; color: #FFFFFF; border-color: #234E87; }"
+    /* --- Espace Étudiant & Surveillant --- */
+    ".stu-centre-canvas { background: #F6F8FB; }"
+    ".stu-right-panel { background: #FFFFFF; padding: 20px 18px; border-left: 1px solid #E6ECF2; }"
+    ".stu-week-label { font-size: 13.5px; font-weight: 600; color: #64748B; }"
+    ".stu-icon-btn { background: #FFFFFF; color: #162033; border: 1px solid #DCE4EE;"
     "                border-radius: 8px; padding: 3px 10px; font-weight: 700; }"
-    ".stu-icon-btn:hover { background: #F4F7FB; border-color: #1B4F9C; }"
-    ".stu-view-pill { background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1;"
-    "                 border-radius: 10px; padding: 6px 14px; font-size: 12.5px; font-weight: 600; }"
-    ".stu-grid-container { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 16px; padding: 14px; }"
-    ".stu-day-head { background: #F4F7FB; color: #0F172A; border: 1px solid transparent;"
-    "                border-radius: 10px; padding: 8px 4px; transition: all 140ms; }"
-    ".stu-day-head:hover { background: #E0F2FE; }"
-    ".stu-day-head.has-exam { background: #DBEAFE; border-color: #BFDBFE; color: #0B2545; }"
-    ".stu-day-head.selected { background: #1B4F9C; color: #FFFFFF; }"
-    ".stu-day-head.selected label { color: #FFFFFF; }"
-    ".stu-day-num { font-size: 14px; font-weight: 700; }"
-    ".stu-day-name { font-size: 11px; color: #475569; }"
-    ".stu-time-axis { font-size: 11px; color: #475569; padding-right: 8px; padding-top: 2px; }"
-    ".stu-slot-cell { border-top: 1px solid #F1F5F9; border-right: 1px solid #F1F5F9; }"
-    ".stu-grid-card { border: 1px solid #CBD5E1; border-radius: 10px; padding: 8px 10px; margin: 2px;"
-    "                 transition: all 140ms ease; }"
-    ".stu-grid-card:hover { box-shadow: 0 3px 10px rgba(11, 37, 69, 0.12); }"
-    ".stu-pastel-sage { background: #DBEAFE; border-left: 3.5px solid #1B4F9C; }"
-    ".stu-pastel-soft { background: #E0F2FE; border-left: 3.5px solid #0284C7; }"
-    ".stu-pastel-lav { background: #EEF2FF; border-left: 3.5px solid #0B2545; }"
-    ".stu-pastel-peach { background: #FEF3C7; border-left: 3.5px solid #D97706; }"
-    ".stu-grid-code { font-size: 10.5px; font-weight: 700; color: #475569; }"
-    ".stu-grid-title { font-size: 12px; font-weight: 700; color: #0F172A; }"
-    ".stu-grid-meta { font-size: 11px; color: #475569; }"
-    ".stu-grid-time { font-size: 10.5px; font-weight: 700; color: #0B2545; }"
-    ".stu-module-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 14px;"
+    ".stu-icon-btn:hover { background: #F6F8FB; border-color: #234E87; color: #234E87; }"
+    ".stu-view-pill { background: #FFFFFF; color: #162033; border: 1px solid #DCE4EE;"
+    "                 border-radius: 10px; padding: 5px 14px; font-size: 12.5px; font-weight: 600; }"
+    ".stu-next-banner { background: linear-gradient(135deg, #FFFFFF 0%, #EEF4FB 100%);"
+    "                   border: 1px solid #E6ECF2; border-left: 4px solid #234E87;"
+    "                   border-radius: 14px; padding: 14px 18px; }"
+    ".stu-next-micro { color: #234E87; font-size: 11px; font-weight: 700; letter-spacing: 0.7px; }"
+    ".stu-countdown-big { color: #162033; font-size: 20px; font-weight: 700; }"
+    ".stu-next-title { font-size: 15.5px; font-weight: 700; color: #162033; }"
+    ".stu-next-meta { font-size: 12.5px; font-weight: 500; color: #64748B; }"
+    ".stu-next-consignes { font-size: 11.5px; color: #64748B; }"
+    ".stu-grid-container { background: #FFFFFF; border: 1px solid #E6ECF2; border-radius: 16px; padding: 14px; }"
+    ".stu-day-head { background: transparent; color: #162033; border: none; border-radius: 10px; padding: 6px 4px; }"
+    ".stu-day-head:hover { background: #F6F8FB; }"
+    ".stu-day-num { font-size: 13px; font-weight: 700; color: #162033; border-radius: 999px;"
+    "               min-width: 28px; min-height: 28px; padding: 3px 6px; }"
+    ".stu-day-head.selected .stu-day-num { background: #234E87; color: #FFFFFF; }"
+    ".stu-day-name { font-size: 11px; color: #64748B; }"
+    ".stu-day-head.selected .stu-day-name { color: #234E87; font-weight: 600; }"
+    ".stu-time-axis { font-size: 11px; color: #94A3B8; padding-right: 8px; padding-top: 2px; }"
+    ".stu-slot-cell { border-top: 1px solid #F1F4F8; border-right: 1px solid #F1F4F8; }"
+    ".stu-grid-card { border: 1px solid #E6ECF2; border-radius: 10px; padding: 8px 10px; margin: 2px; transition: all 140ms ease; }"
+    ".stu-grid-card:hover { box-shadow: 0 3px 10px rgba(22, 32, 51, 0.08); }"
+    ".stu-pastel-blue { background: #EAF2FC; border-left: 3px solid #3B74B8; }"
+    ".stu-pastel-lav  { background: #F2EFFC; border-left: 3px solid #7261C9; }"
+    ".stu-pastel-mint { background: #E9F6F2; border-left: 3px solid #2F9B82; }"
+    ".stu-pastel-sand { background: #FDF5E7; border-left: 3px solid #C88A2E; }"
+    ".stu-grid-code { font-size: 10.5px; font-weight: 700; color: #64748B; }"
+    ".stu-grid-title { font-size: 12px; font-weight: 700; color: #162033; }"
+    ".stu-grid-meta { font-size: 11px; color: #64748B; }"
+    ".stu-grid-time { font-size: 10.5px; font-weight: 700; color: #234E87; }"
+    ".stu-module-card { background: #FFFFFF; border: 1px solid #E6ECF2; border-radius: 14px;"
     "                   padding: 12px 14px; transition: all 140ms; }"
-    ".stu-module-card:hover { background: #F4F7FB; border-color: #1B4F9C; }"
-    ".stu-mod-ico { min-width: 38px; min-height: 38px; border-radius: 10px; color: #0B2545; }"
-    ".stu-mod-ico-1 { background: #DBEAFE; color: #1B4F9C; }"
-    ".stu-mod-ico-2 { background: #E0F2FE; color: #0284C7; }"
-    ".stu-mod-ico-3 { background: #FEF3C7; }"
-    ".stu-mod-ico-4 { background: #F4F7FB; }"
-    ".stu-mod-title { font-size: 13px; font-weight: 700; color: #0F172A; }"
-    ".stu-mod-sub { font-size: 11.5px; color: #475569; }"
-    ".stu-mod-chev { font-size: 14px; font-weight: 700; color: #475569; }"
-    ".stu-search-entry { background: #F4F7FB; border: 1px solid #CBD5E1; border-radius: 999px; padding: 4px 10px; }"
-    ".stu-mini-cal-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 16px; padding: 14px; }"
-    ".stu-cal-dow { font-size: 11px; font-weight: 600; color: #475569; }"
-    ".stu-cal-day { background: transparent; color: #0F172A; border: none; border-radius: 999px;"
-    "               padding: 3px 0; min-height: 28px; font-size: 11.5px; font-weight: 500; }"
-    ".stu-cal-day:hover { background: #F4F7FB; }"
+    ".stu-module-card:hover { background: #F8FAFC; border-color: #234E87; }"
+    ".stu-mod-ico { min-width: 36px; min-height: 36px; border-radius: 10px; }"
+    ".stu-mod-ico-1 { background: #EAF2FC; color: #3B74B8; }"
+    ".stu-mod-ico-2 { background: #F2EFFC; color: #7261C9; }"
+    ".stu-mod-ico-3 { background: #E9F6F2; color: #2F9B82; }"
+    ".stu-mod-ico-4 { background: #FDF5E7; color: #C88A2E; }"
+    ".stu-mod-title { font-size: 13px; font-weight: 700; color: #162033; }"
+    ".stu-mod-sub { font-size: 11.5px; color: #64748B; }"
+    ".stu-mod-chev { font-size: 14px; font-weight: 700; color: #94A3B8; }"
+    ".stu-search-entry { background: #F6F8FB; border: 1px solid #E6ECF2; border-radius: 999px; padding: 4px 10px; }"
+    ".stu-mini-cal-card { background: #FFFFFF; border: 1px solid #E6ECF2; border-radius: 14px; padding: 12px; }"
+    ".stu-cal-dow { font-size: 11px; font-weight: 600; color: #64748B; }"
+    ".stu-cal-day { background: transparent; color: #162033; border: none; border-radius: 999px;"
+    "               padding: 2px 0; min-height: 30px; font-size: 11.5px; font-weight: 500; }"
+    ".stu-cal-day:hover { background: #F6F8FB; }"
     ".stu-cal-day.out { color: #94A3B8; }"
-    ".stu-cal-day.has-exam { background: #DBEAFE; color: #0B2545; font-weight: 700; }"
-    ".stu-cal-day.selected { background: #1B4F9C; color: #FFFFFF; font-weight: 700; }"
-    ".stu-cal-dot { color: #1B4F9C; font-size: 9px; margin-top: -4px; }"
-    ".stu-cal-dot-sel { color: #FFFFFF; font-size: 9px; margin-top: -4px; }"
-    ".stu-tl-date { font-size: 12px; font-weight: 700; color: #475569; margin-top: 6px; }"
-    ".stu-tl-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 14px;"
-    "               padding: 10px 12px; transition: all 140ms; }"
-    ".stu-tl-card:hover { background: #F4F7FB; border-color: #1B4F9C; }"
-    ".stu-tl-time { font-size: 13px; font-weight: 700; color: #0B2545; min-width: 44px; }"
-    ".stu-tl-bar { min-width: 3px; min-height: 30px; border-radius: 3px; }"
-    ".stu-tl-bar-1 { background: #1B4F9C; }"
-    ".stu-tl-bar-2 { background: #0B2545; }"
-    ".stu-tl-bar-3 { background: #0284C7; }"
-    ".stu-tl-bar-4 { background: #D97706; }"
-    ".stu-tl-meta { font-size: 11px; color: #475569; }"
-    ".stu-tl-title { font-size: 12.5px; font-weight: 700; color: #0F172A; }"
-    ".stu-emploi-row { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 12px; padding: 10px 14px; }"
-    ".stu-badge-time { background: #1B4F9C; color: #FFFFFF; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; }"
-    ".stu-badge-room { background: #DBEAFE; color: #0B2545; border: 1px solid #BFDBFE; border-radius: 10px;"
-    "                  padding: 7px 12px; font-size: 12.5px; font-weight: 700; min-width: 90px; }"
-    ".stu-pill-soft { background: #DBEAFE; color: #0B2545; border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; }"
-    ".stu-notif-card { border-left: 4px solid #1B4F9C; }"
-    ".stu-kpi-mini { background: #F4F7FB; border: 1px solid #CBD5E1; border-radius: 12px; padding: 10px 12px; }"
-    ".stu-topbar { background: #FFFFFF; padding: 12px 24px; border-bottom: 1px solid #CBD5E1; }"
-    ".stu-btn-outline { background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1;"
-    "                   border-radius: 10px; padding: 8px 14px; font-size: 12.5px; font-weight: 600;"
-    "                   transition: all 150ms; }"
-    ".stu-btn-outline:hover { background: #F4F7FB; border-color: #1B4F9C; color: #0B2545; }"
-    ".stu-btn-solid { background: #1B4F9C; color: #FFFFFF; border: 1px solid #1B4F9C;"
-    "                 border-radius: 10px; padding: 8px 14px; font-size: 12.5px; font-weight: 600;"
-    "                 transition: all 150ms; }"
-    ".stu-btn-solid:hover { background: #0B2545; border-color: #0B2545; }"
-    ".stu-next-banner { background: #DBEAFE; border: 1px solid #BFDBFE; border-radius: 16px;"
-    "                   padding: 15px 18px; box-shadow: 0 4px 14px rgba(11, 37, 69, 0.06); }"
-    ".stu-next-badge { background: #0B2545; color: #FFFFFF; border-radius: 999px;"
-    "                  padding: 4px 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }"
-    ".stu-countdown-pill { background: #FFFFFF; color: #0B2545; border: 1px solid #BFDBFE;"
-    "                      border-radius: 12px; padding: 6px 14px; font-size: 14.5px; font-weight: 700; }"
-    ".stu-next-title { font-size: 16px; font-weight: 700; color: #0B2545; }"
-    ".stu-next-meta { font-size: 12.5px; font-weight: 600; color: #0F172A; }"
-    ".stu-next-consignes { font-size: 11.5px; color: #475569; }"
-    ".stu-salle-item { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px;"
-    "                  padding: 10px 12px; transition: all 140ms; }"
-    ".stu-salle-item:hover { background: #F4F7FB; border-color: #1B4F9C; }"
-    ".stu-salle-item.active { background: #DBEAFE; border: 1.5px solid #1B4F9C; }"
+    ".stu-cal-num { min-width: 24px; min-height: 24px; border-radius: 999px; padding: 2px; }"
+    ".stu-cal-day.selected .stu-cal-num { background: #234E87; color: #FFFFFF; font-weight: 700; }"
+    ".stu-cal-dot { font-size: 8px; margin-top: -3px; color: #3B74B8; }"
+    ".stu-cal-dot-lav  { color: #7261C9; }"
+    ".stu-cal-dot-mint { color: #2F9B82; }"
+    ".stu-cal-dot-sand { color: #C88A2E; }"
+    ".stu-tl-date { font-size: 12px; font-weight: 700; color: #64748B; margin-top: 8px; }"
+    ".stu-tl-row { background: transparent; border: none; border-radius: 10px; padding: 6px 8px; transition: background 140ms; }"
+    ".stu-tl-row:hover { background: #F6F8FB; }"
+    ".stu-tl-time { font-size: 12.5px; font-weight: 700; color: #162033; min-width: 42px; }"
+    ".stu-tl-dot { min-width: 8px; min-height: 8px; border-radius: 999px; }"
+    ".stu-tl-dot-1 { background: #3B74B8; }"
+    ".stu-tl-dot-2 { background: #7261C9; }"
+    ".stu-tl-dot-3 { background: #2F9B82; }"
+    ".stu-tl-dot-4 { background: #C88A2E; }"
+    ".stu-tl-meta { font-size: 11px; color: #64748B; }"
+    ".stu-tl-title { font-size: 12.5px; font-weight: 600; color: #162033; }"
+    ".stu-emploi-row { background: transparent; border: none; border-bottom: 1px solid #EEF2F7; padding: 10px 4px; }"
+    ".stu-badge-time { border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; }"
+    ".stu-badge-room { background: #EEF4FB; color: #234E87; border: 1px solid #D6E4F5; border-radius: 10px;"
+    "                  padding: 6px 12px; font-size: 12px; font-weight: 700; min-width: 88px; }"
+    ".stu-pill-soft { background: #EEF4FB; color: #234E87; border: 1px solid #D6E4F5; border-radius: 999px;"
+    "                  padding: 3px 10px; font-size: 11px; font-weight: 600; }"
+    ".stu-notif-card { border-left: 3px solid #234E87; }"
+    ".stu-notif-mint { border-left: 3px solid #2F9B82; }"
+    ".stu-notif-lav  { border-left: 3px solid #7261C9; }"
+    ".stu-kpi-mini { background: #F8FAFC; border: 1px solid #E6ECF2; border-radius: 12px; padding: 10px 14px; }"
+    ".stu-salle-item { background: #FFFFFF; border: 1px solid #E6ECF2; border-left: 3px solid transparent;"
+    "                  border-radius: 12px; padding: 10px 12px; transition: all 140ms; }"
+    ".stu-salle-item:hover { background: #F8FAFC; border-color: #DCE4EE; }"
+    ".stu-salle-item.active { background: #EEF4FB; border-color: #D6E4F5; border-left: 3px solid #234E87; }"
+    ".stu-mod-topbar { min-height: 3px; border-radius: 999px; margin-bottom: 4px; }"
+    ".stu-mod-footer { border-top: 1px solid #EEF2F7; padding-top: 8px; margin-top: 4px; }"
+    ".stu-link-btn { background: transparent; border: none; color: #234E87; font-size: 12px; font-weight: 600; padding: 2px 6px; }"
+    ".stu-link-btn:hover { color: #17355D; }"
+    ".stu-reglement-banner { background: #FFFFFF; border: 1px solid #E6ECF2; border-left: 4px solid #234E87;"
+    "                        border-radius: 14px; padding: 14px 18px; }"
     /* --- Espace Surveillant --- */
-    ".surv-chrono-alert { background: #FEF3C7; border: 1.5px solid #D97706; }"
-    ".surv-chrono-alert .stu-next-badge { background: #D97706; }"
-    ".surv-seance-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 14px;"
+    ".surv-chrono-alert { background: linear-gradient(135deg, #FFFFFF 0%, #FDF5E7 100%);"
+    "                     border: 1px solid #E6ECF2; border-left: 4px solid #C88A2E; }"
+    ".surv-seance-card { background: #FFFFFF; border: 1px solid #E6ECF2; border-radius: 14px;"
     "                    padding: 12px 16px; transition: all 140ms; }"
-    ".surv-seance-card:hover { background: #F4F7FB; border-color: #1B4F9C; }"
-    ".surv-inc-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-left: 4px solid #D97706;"
+    ".surv-seance-card:hover { background: #F8FAFC; border-color: #CBD5E1; }"
+    ".surv-seance-next { border-left: 3px solid #234E87; }"
+    ".surv-inc-card { background: #FFFFFF; border: 1px solid #E6ECF2; border-left: 3px solid #C88A2E;"
     "                 border-radius: 12px; padding: 10px 12px; }"
-    ".surv-badge-amber { background: #FEF3C7; color: #92400E; border: 1px solid #CBD5E1;"
-    "                    border-radius: 999px; padding: 2px 10px; font-size: 11px; font-weight: 700; }";
+    ".surv-empty-circle { background: #E9F6F2; color: #2F9B82; border-radius: 999px;"
+    "                     min-width: 52px; min-height: 52px; font-size: 22px; font-weight: 700; }"
+    ".surv-info-note { background: #F6F8FB; border: 1px solid #E6ECF2; border-radius: 10px;"
+    "                  padding: 10px 12px; color: #64748B; font-size: 12px; }"
+    ".stu-obs-frame { background: #FFFFFF; border: 1px solid #DCE4EE; border-radius: 10px; padding: 4px; }"
+    ".stu-obs-view { background: #FFFFFF; color: #162033; font-size: 13px; }";
 
 /* ------------------------------------------------------------------ */
 /*  Utilitaires UI génériques                                         */
@@ -365,11 +374,43 @@ static GtkWidget *creer_cellule(const char *texte, int largeur_px, int bold) {
     return lbl;
 }
 
-static GtkWidget *creer_entete_tableau(const char *cols[], const int widths[], int n) {
-    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+static GtkWidget *creer_pill_cell(const char *texte, int largeur_px, const char *cls_pastel) {
+    GtkWidget *wrap = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    if (largeur_px > 0) gtk_widget_set_size_request(wrap, largeur_px, -1);
+    GtkWidget *lbl = gtk_label_new(texte ? texte : "");
+    gtk_widget_add_css_class(lbl, "pill-badge");
+    if (cls_pastel && cls_pastel[0]) gtk_widget_add_css_class(lbl, cls_pastel);
+    gtk_widget_set_halign(lbl, GTK_ALIGN_START);
+    gtk_widget_set_valign(lbl, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(wrap), lbl);
+    return wrap;
+}
+
+static GtkWidget *creer_cellule_sg(const char *texte, int largeur_px, int bold,
+                                     int expand, GtkSizeGroup *sg) {
+    GtkWidget *lbl = creer_cellule(texte, largeur_px, bold);
+    if (expand) gtk_widget_set_hexpand(lbl, TRUE);
+    if (sg != NULL) gtk_size_group_add_widget(sg, lbl);
+    return lbl;
+}
+
+static GtkWidget *creer_pill_cell_sg(const char *texte, int largeur_px,
+                                       const char *cls_pastel, GtkSizeGroup *sg) {
+    GtkWidget *wrap = creer_pill_cell(texte, largeur_px, cls_pastel);
+    if (sg != NULL) gtk_size_group_add_widget(sg, wrap);
+    return wrap;
+}
+
+static GtkWidget *creer_entete_tableau_sg(const char *cols[], const int widths[],
+                                          int expand_col, int n, GtkSizeGroup *sg[]) {
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     gtk_widget_add_css_class(row, "table-header");
     for (int i = 0; i < n; i++) {
-        gtk_box_append(GTK_BOX(row), creer_cellule(cols[i], widths[i], 1));
+        if (sg != NULL) sg[i] = gtk_size_group_new(GTK_SIZE_GROUP_HORIZONTAL);
+        GtkWidget *lbl = creer_cellule(cols[i], widths[i], 1);
+        if (i == expand_col) gtk_widget_set_hexpand(lbl, TRUE);
+        if (sg != NULL && sg[i] != NULL) gtk_size_group_add_widget(sg[i], lbl);
+        gtk_box_append(GTK_BOX(row), lbl);
     }
     return row;
 }
@@ -422,6 +463,49 @@ void interface_rafraichir_tout(AppUI *ui) {
 /*  A. Tableau de bord + Graphiques Cairo                             */
 /* ------------------------------------------------------------------ */
 
+static void cairo_top_rounded_bar(cairo_t *cr, double x, double y, double w, double h, double r) {
+    if (h <= 0.5) return;
+    double rad = r;
+    if (rad > w / 2.0) rad = w / 2.0;
+    if (rad > h) rad = h;
+    const double PI = 3.14159265358979323846;
+    cairo_new_sub_path(cr);
+    cairo_move_to(cr, x, y + h);
+    cairo_line_to(cr, x, y + rad);
+    cairo_arc(cr, x + rad, y + rad, rad, PI, 1.5 * PI);
+    cairo_line_to(cr, x + w - rad, y);
+    cairo_arc(cr, x + w - rad, y + rad, rad, -PI / 2.0, 0.0);
+    cairo_line_to(cr, x + w, y + h);
+    cairo_close_path(cr);
+}
+
+static void cairo_pill_rect(cairo_t *cr, double x, double y, double w, double h, double r) {
+    if (w <= 0.5 || h <= 0.5) return;
+    double rad = r;
+    if (rad > w / 2.0) rad = w / 2.0;
+    if (rad > h / 2.0) rad = h / 2.0;
+    const double PI = 3.14159265358979323846;
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x + w - rad, y + rad,     rad, -PI / 2.0, 0.0);
+    cairo_arc(cr, x + w - rad, y + h - rad, rad,  0.0,      PI / 2.0);
+    cairo_arc(cr, x + rad,     y + h - rad, rad,  PI / 2.0, PI);
+    cairo_arc(cr, x + rad,     y + rad,     rad,  PI,       1.5 * PI);
+    cairo_close_path(cr);
+}
+
+static void formater_date_fr_courte(const char *iso, char *out, size_t max) {
+    static const char *MOIS[13] = {
+        "", "janv.", "févr.", "mars", "avr.", "mai", "juin",
+        "juil.", "août", "sept.", "oct.", "nov.", "déc."
+    };
+    int y = 0, m = 0, d = 0;
+    if (iso != NULL && sscanf(iso, "%d-%d-%d", &y, &m, &d) == 3 && m >= 1 && m <= 12) {
+        snprintf(out, max, "%d %s", d, MOIS[m]);
+    } else {
+        copier_str(out, iso ? iso : "", max);
+    }
+}
+
 static void dessiner_graph_dates(GtkDrawingArea *area, cairo_t *cr,
                                  int w, int h, gpointer user_data) {
     (void)area;
@@ -431,16 +515,16 @@ static void dessiner_graph_dates(GtkDrawingArea *area, cairo_t *cr,
     cairo_rectangle(cr, 0, 0, w, h);
     cairo_fill(cr);
 
-    char dates[8][MAX_DATE];
-    int counts[8];
+    char dates[10][MAX_DATE];
+    int counts[10];
     int n = 0, max_c = 1;
 
     sqlite3_stmt *st = NULL;
     if (sqlite3_prepare_v2(ui->db,
             "SELECT date_exam, COUNT(*) FROM examens "
-            "GROUP BY date_exam ORDER BY date_exam ASC LIMIT 8;",
+            "GROUP BY date_exam ORDER BY date_exam ASC LIMIT 10;",
             -1, &st, NULL) == SQLITE_OK) {
-        while (sqlite3_step(st) == SQLITE_ROW && n < 8) {
+        while (sqlite3_step(st) == SQLITE_ROW && n < 10) {
             copier_str(dates[n], (const char *)sqlite3_column_text(st, 0), MAX_DATE);
             counts[n] = sqlite3_column_int(st, 1);
             if (counts[n] > max_c) max_c = counts[n];
@@ -452,53 +536,74 @@ static void dessiner_graph_dates(GtkDrawingArea *area, cairo_t *cr,
     if (n == 0) {
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 13.0);
-        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
+        cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
         cairo_move_to(cr, 24, h / 2.0);
-        cairo_show_text(cr, "Aucun examen programme pour le moment.");
+        cairo_show_text(cr, "Aucun examen programmé pour le moment.");
         return;
     }
 
-    double pad_l = 36, pad_r = 20, pad_t = 24, pad_b = 34;
+    double pad_l = 28, pad_r = 18, pad_t = 26, pad_b = 34;
     double gw = w - pad_l - pad_r;
     double gh = h - pad_t - pad_b;
     double slot = gw / n;
-    double bar_w = slot * 0.55;
-    if (bar_w > 56) bar_w = 56;
+    double bar_w = slot * 0.54;
+    if (bar_w > 42) bar_w = 42;
 
-    /* Lignes de repère */
-    cairo_set_source_rgb(cr, 0.945, 0.961, 0.976); /* #F1F5F9 */
+    /* Quadrillage horizontal pointillé discret */
+    static const double dash[2] = { 3.0, 3.0 };
+    cairo_save(cr);
+    cairo_set_source_rgb(cr, 0.890, 0.918, 0.949); /* #E3EAF2 */
     cairo_set_line_width(cr, 1.0);
+    cairo_set_dash(cr, dash, 2, 0.0);
     for (int g = 0; g <= 4; g++) {
         double y = pad_t + (gh * g) / 4.0;
         cairo_move_to(cr, pad_l, y);
         cairo_line_to(cr, w - pad_r, y);
         cairo_stroke(cr);
     }
+    cairo_restore(cr);
 
     for (int i = 0; i < n; i++) {
-        double bh = (gh * counts[i]) / (double)max_c;
+        double ratio = (double)counts[i] / (double)max_c;
+        double bh = gh * ratio;
+        if (bh < 6.0 && counts[i] > 0) bh = 6.0;
         double x = pad_l + i * slot + (slot - bar_w) / 2.0;
         double y = pad_t + gh - bh;
 
-        cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
-        cairo_rectangle(cr, x, y, bar_w, bh);
+        /* Dégradé doux bleu royal -> bleu ciel selon la hauteur */
+        cairo_pattern_t *pat = cairo_pattern_create_linear(x, y, x, pad_t + gh);
+        if (ratio >= 0.70) {
+            cairo_pattern_add_color_stop_rgb(pat, 0.0, 0.137, 0.306, 0.529); /* #234E87 */
+            cairo_pattern_add_color_stop_rgb(pat, 1.0, 0.231, 0.455, 0.722); /* #3B74B8 */
+        } else {
+            cairo_pattern_add_color_stop_rgb(pat, 0.0, 0.231, 0.455, 0.722); /* #3B74B8 */
+            cairo_pattern_add_color_stop_rgb(pat, 1.0, 0.659, 0.788, 0.941); /* #A8C9F0 */
+        }
+        cairo_top_rounded_bar(cr, x, y, bar_w, bh, 6.0);
+        cairo_set_source(cr, pat);
         cairo_fill(cr);
+        cairo_pattern_destroy(pat);
 
         /* Valeur au-dessus */
         char vbuf[16];
         snprintf(vbuf, sizeof(vbuf), "%d", counts[i]);
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
-        cairo_set_font_size(cr, 11.5);
-        cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
-        cairo_move_to(cr, x + bar_w / 2.0 - 4, y - 5);
+        cairo_set_font_size(cr, 11.0);
+        cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
+        cairo_text_extents_t te;
+        cairo_text_extents(cr, vbuf, &te);
+        cairo_move_to(cr, x + (bar_w - te.width) / 2.0, y - 6.0);
         cairo_show_text(cr, vbuf);
 
-        /* Date en dessous (MM-JJ) */
+        /* Date lisible en dessous (ex: 12 janv.) */
+        char dlbl[32];
+        formater_date_fr_courte(dates[i], dlbl, sizeof(dlbl));
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
-        cairo_set_font_size(cr, 10.5);
-        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
-        cairo_move_to(cr, x, pad_t + gh + 16);
-        cairo_show_text(cr, strlen(dates[i]) >= 10 ? dates[i] + 5 : dates[i]);
+        cairo_set_font_size(cr, 10.0);
+        cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
+        cairo_text_extents(cr, dlbl, &te);
+        cairo_move_to(cr, x + (bar_w - te.width) / 2.0, pad_t + gh + 16.0);
+        cairo_show_text(cr, dlbl);
     }
 }
 
@@ -511,17 +616,17 @@ static void dessiner_graph_modules(GtkDrawingArea *area, cairo_t *cr,
     cairo_rectangle(cr, 0, 0, w, h);
     cairo_fill(cr);
 
-    char noms[6][MAX_MODULE];
-    int counts[6];
+    char noms[24][MAX_MODULE];
+    int counts[24];
     int n = 0, max_c = 1;
 
     sqlite3_stmt *st = NULL;
     if (sqlite3_prepare_v2(ui->db,
             "SELECT m.nom, COUNT(i.id_etudiant) AS c "
             "FROM modules m LEFT JOIN inscriptions i ON i.id_module = m.id "
-            "GROUP BY m.id ORDER BY c DESC, m.nom ASC LIMIT 6;",
+            "GROUP BY m.id ORDER BY c DESC, m.nom ASC LIMIT 24;",
             -1, &st, NULL) == SQLITE_OK) {
-        while (sqlite3_step(st) == SQLITE_ROW && n < 6) {
+        while (sqlite3_step(st) == SQLITE_ROW && n < 24) {
             copier_str(noms[n], (const char *)sqlite3_column_text(st, 0), MAX_MODULE);
             counts[n] = sqlite3_column_int(st, 1);
             if (counts[n] > max_c) max_c = counts[n];
@@ -533,95 +638,128 @@ static void dessiner_graph_modules(GtkDrawingArea *area, cairo_t *cr,
     if (n == 0) {
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(cr, 13.0);
-        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412);
+        cairo_set_source_rgb(cr, 0.392, 0.455, 0.545);
         cairo_move_to(cr, 24, h / 2.0);
-        cairo_show_text(cr, "Aucun module enregistre.");
+        cairo_show_text(cr, "Aucun module enregistré.");
         return;
     }
 
-    double row_h = (h - 24.0) / n;
-    if (row_h > 44.0) row_h = 44.0;
-    double label_w = 145.0;
-    double bar_max = w - label_w - 58.0;
-    if (bar_max < 40.0) bar_max = 40.0;
+    double row_h = 30.0;
+    double label_w = 245.0;
+    if (w < 460) label_w = w * 0.48;
+    double bar_max = w - label_w - 52.0;
+    if (bar_max < 50.0) bar_max = 50.0;
+
+    static const double PAL[4][3] = {
+        { 0.231, 0.455, 0.722 }, /* #3B74B8 Bleu ciel */
+        { 0.447, 0.380, 0.788 }, /* #7261C9 Lavande */
+        { 0.184, 0.608, 0.510 }, /* #2F9B82 Menthe */
+        { 0.784, 0.541, 0.180 }  /* #C88A2E Sable */
+    };
 
     for (int i = 0; i < n; i++) {
-        double y = 14.0 + i * row_h;
+        double y = 8.0 + i * row_h;
         cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
-        cairo_set_font_size(cr, 11.5);
-        cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
-        char lbl[22];
-        snprintf(lbl, sizeof(lbl), "%.19s", noms[i]);
-        cairo_move_to(cr, 12, y + 16);
-        cairo_show_text(cr, lbl);
+        cairo_set_font_size(cr, 11.0);
+        cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
+        cairo_move_to(cr, 8, y + 16);
+        cairo_show_text(cr, noms[i]); /* Nom complet sans troncature */
 
-        /* Piste ardoise très claire */
-        cairo_set_source_rgb(cr, 0.945, 0.961, 0.976); /* #F1F5F9 */
-        cairo_rectangle(cr, label_w, y + 5, bar_max, 14);
+        /* Piste perle très claire */
+        cairo_pill_rect(cr, label_w, y + 7, bar_max, 10, 5.0);
+        cairo_set_source_rgb(cr, 0.949, 0.961, 0.980); /* #F2F5FA */
         cairo_fill(cr);
 
-        /* Barres ENSAH Bleu Roi / Azur alternées (#1B4F9C / #0284C7) */
+        /* Barre horizontale fine en pilule pastel */
         double bw = (bar_max * counts[i]) / (double)max_c;
-        if (i % 2 == 0) cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
-        else            cairo_set_source_rgb(cr, 0.008, 0.518, 0.780); /* #0284C7 */
-        cairo_rectangle(cr, label_w, y + 5, bw, 14);
+        if (bw < 8.0 && counts[i] > 0) bw = 8.0;
+        const double *c = PAL[i % 4];
+        cairo_pill_rect(cr, label_w, y + 7, bw, 10, 5.0);
+        cairo_set_source_rgb(cr, c[0], c[1], c[2]);
         cairo_fill(cr);
 
         char vbuf[16];
         snprintf(vbuf, sizeof(vbuf), "%d", counts[i]);
-        cairo_set_source_rgb(cr, 0.278, 0.333, 0.412); /* #475569 */
-        cairo_move_to(cr, label_w + bar_max + 8, y + 16);
+        cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+        cairo_set_font_size(cr, 11.0);
+        cairo_set_source_rgb(cr, 0.392, 0.455, 0.545); /* #64748B */
+        cairo_text_extents_t te;
+        cairo_text_extents(cr, vbuf, &te);
+        cairo_move_to(cr, w - 12.0 - te.width, y + 16);
         cairo_show_text(cr, vbuf);
     }
 }
 
 static void rafraichir_dashboard(AppUI *ui) {
     DashboardStats st = db_obtenir_stats(ui->db);
-    char b[32];
+    char b[48];
     snprintf(b, sizeof(b), "%d", st.total_etudiants);
     gtk_label_set_text(GTK_LABEL(ui->val_etudiants), b);
     snprintf(b, sizeof(b), "%d", st.total_modules);
     gtk_label_set_text(GTK_LABEL(ui->val_modules), b);
     snprintf(b, sizeof(b), "%d", st.total_examens);
     gtk_label_set_text(GTK_LABEL(ui->val_examens), b);
-    snprintf(b, sizeof(b), "%d / %d", st.salles_disponibles, st.total_salles);
+    int pct = (st.total_salles > 0) ? (st.salles_disponibles * 100) / st.total_salles : 0;
+    snprintf(b, sizeof(b), "%d / %d (%d%%)", st.salles_disponibles, st.total_salles, pct);
     gtk_label_set_text(GTK_LABEL(ui->val_salles), b);
     snprintf(b, sizeof(b), "%d", st.examens_a_venir);
     gtk_label_set_text(GTK_LABEL(ui->val_a_venir), b);
 
     if (ui->zone_graph_dates)   gtk_widget_queue_draw(ui->zone_graph_dates);
-    if (ui->zone_graph_modules) gtk_widget_queue_draw(ui->zone_graph_modules);
+    if (ui->zone_graph_modules) {
+        int nb_mods = (st.total_modules > 24) ? 24 : st.total_modules;
+        if (nb_mods < 6) nb_mods = 6;
+        gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(ui->zone_graph_modules),
+                                            nb_mods * 30 + 18);
+        gtk_widget_queue_draw(ui->zone_graph_modules);
+    }
 }
 
 static void on_importer_ensah_clicked(GtkButton *btn, gpointer data) {
     (void)btn;
     AppUI *ui = (AppUI *)data;
     char resume[256];
-    int rc = db_importer_dossier_texte(ui->db, "../planification_examens/data",
-                                       resume, sizeof(resume));
-    if (rc < 0) {
-        rc = db_importer_dossier_texte(ui->db, "planification_examens/data",
-                                       resume, sizeof(resume));
+    const char *dirs[4] = { "../data", "data", "../planification_examens/data", "planification_examens/data" };
+    int rc = -1;
+    for (int i = 0; i < 4; i++) {
+        rc = db_importer_dossier_texte(ui->db, dirs[i], resume, sizeof(resume));
+        if (rc >= 0) break;
     }
     afficher_msg(ui->lbl_import_info, resume, rc < 0);
     interface_rafraichir_tout(ui);
 }
 
-static GtkWidget *creer_carte_stat(const char *libelle, GtkWidget **val_out) {
-    GtkWidget *carte = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+static GtkWidget *creer_carte_stat(const char *libelle, const char *icone,
+                                   const char *cls_ico, GtkWidget **val_out) {
+    GtkWidget *carte = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(carte, "card");
     gtk_widget_add_css_class(carte, "stat-card");
     gtk_widget_set_hexpand(carte, TRUE);
 
+    GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *lbl_t = gtk_label_new(libelle);
     gtk_widget_add_css_class(lbl_t, "stat-label");
+    gtk_widget_set_hexpand(lbl_t, TRUE);
     gtk_widget_set_halign(lbl_t, GTK_ALIGN_START);
+    gtk_widget_set_valign(lbl_t, GTK_ALIGN_CENTER);
+
+    GtkWidget *ico_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(ico_box, "kpi-ico");
+    gtk_widget_add_css_class(ico_box, cls_ico);
+    GtkWidget *img = gtk_image_new_from_icon_name(icone);
+    gtk_widget_set_halign(img, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(img, GTK_ALIGN_CENTER);
+    gtk_widget_set_vexpand(img, TRUE);
+    gtk_box_append(GTK_BOX(ico_box), img);
+
+    gtk_box_append(GTK_BOX(top), lbl_t);
+    gtk_box_append(GTK_BOX(top), ico_box);
 
     GtkWidget *lbl_v = gtk_label_new("0");
     gtk_widget_add_css_class(lbl_v, "stat-value");
     gtk_widget_set_halign(lbl_v, GTK_ALIGN_START);
 
-    gtk_box_append(GTK_BOX(carte), lbl_t);
+    gtk_box_append(GTK_BOX(carte), top);
     gtk_box_append(GTK_BOX(carte), lbl_v);
     *val_out = lbl_v;
     return carte;
@@ -634,30 +772,30 @@ static GtkWidget *creer_page_dashboard(AppUI *ui) {
     gtk_widget_set_margin_start(box, 24);
     gtk_widget_set_margin_end(box, 24);
 
-    /* 5 cartes KPI */
+    /* 5 cartes KPI avec icônes pastel distinctes */
     GtkWidget *stats_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
-    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("TOTAL ETUDIANTS", &ui->val_etudiants));
-    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("MODULES", &ui->val_modules));
-    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("EXAMENS PROGRAMMES", &ui->val_examens));
-    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("SALLES DISPONIBLES", &ui->val_salles));
-    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("EXAMENS A VENIR", &ui->val_a_venir));
+    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("TOTAL ÉTUDIANTS",    "system-users-symbolic",           "kpi-ico-blue", &ui->val_etudiants));
+    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("MODULES",            "accessories-dictionary-symbolic", "kpi-ico-lav",  &ui->val_modules));
+    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("EXAMENS PROGRAMMÉS", "x-office-calendar-symbolic",      "kpi-ico-mint", &ui->val_examens));
+    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("SALLES DISPONIBLES", "go-home-symbolic",                "kpi-ico-teal", &ui->val_salles));
+    gtk_box_append(GTK_BOX(stats_row), creer_carte_stat("EXAMENS À VENIR",    "alarm-symbolic",                  "kpi-ico-sand", &ui->val_a_venir));
     gtk_box_append(GTK_BOX(box), stats_row);
 
-    /* Bandeau d'import depuis le projet console planification_examens */
+    /* Bandeau d'import : fond blanc + fine barre gauche 4px #234E87 */
     GtkWidget *import_card = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
-    gtk_widget_add_css_class(import_card, "card");
+    gtk_widget_add_css_class(import_card, "import-banner");
     GtkWidget *txt_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
     gtk_widget_set_hexpand(txt_box, TRUE);
     GtkWidget *t_imp = gtk_label_new("Liaison avec le projet console ENSAH (data/*.txt)");
     gtk_widget_add_css_class(t_imp, "section-title");
     gtk_widget_set_halign(t_imp, GTK_ALIGN_START);
-    GtkWidget *d_imp = gtk_label_new("Importe en 1 clic les etudiants, enseignants (surveillants), modules, salles et inscriptions dans SQLite.");
+    GtkWidget *d_imp = gtk_label_new("Importe en 1 clic les étudiants, enseignants (surveillants), modules, salles et inscriptions dans SQLite.");
     gtk_widget_add_css_class(d_imp, "muted");
     gtk_widget_set_halign(d_imp, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(txt_box), t_imp);
     gtk_box_append(GTK_BOX(txt_box), d_imp);
 
-    GtkWidget *btn_imp = gtk_button_new_with_label("Importer donnees ENSAH");
+    GtkWidget *btn_imp = gtk_button_new_with_label("Importer données ENSAH");
     gtk_widget_add_css_class(btn_imp, "btn-primary");
     gtk_widget_set_valign(btn_imp, GTK_ALIGN_CENTER);
     g_signal_connect(btn_imp, "clicked", G_CALLBACK(on_importer_ensah_clicked), ui);
@@ -677,7 +815,7 @@ static GtkWidget *creer_page_dashboard(AppUI *ui) {
     GtkWidget *c1 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_add_css_class(c1, "card");
     gtk_widget_set_hexpand(c1, TRUE);
-    GtkWidget *t1 = gtk_label_new("Examens programmes par date");
+    GtkWidget *t1 = gtk_label_new("Examens programmés par date");
     gtk_widget_add_css_class(t1, "section-title");
     gtk_widget_set_halign(t1, GTK_ALIGN_START);
     ui->zone_graph_dates = gtk_drawing_area_new();
@@ -693,12 +831,18 @@ static GtkWidget *creer_page_dashboard(AppUI *ui) {
     GtkWidget *t2 = gtk_label_new("Effectif d'inscrits par module");
     gtk_widget_add_css_class(t2, "section-title");
     gtk_widget_set_halign(t2, GTK_ALIGN_START);
+    GtkWidget *g2_sc = gtk_scrolled_window_new();
+    gtk_widget_set_vexpand(g2_sc, TRUE);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(g2_sc),
+                                   GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     ui->zone_graph_modules = gtk_drawing_area_new();
-    gtk_widget_set_vexpand(ui->zone_graph_modules, TRUE);
+    gtk_widget_set_hexpand(ui->zone_graph_modules, TRUE);
+    gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(ui->zone_graph_modules), 24 * 30 + 18);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(ui->zone_graph_modules),
                                    dessiner_graph_modules, ui, NULL);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(g2_sc), ui->zone_graph_modules);
     gtk_box_append(GTK_BOX(c2), t2);
-    gtk_box_append(GTK_BOX(c2), ui->zone_graph_modules);
+    gtk_box_append(GTK_BOX(c2), g2_sc);
 
     gtk_box_append(GTK_BOX(graphs_row), c1);
     gtk_box_append(GTK_BOX(graphs_row), c2);
@@ -722,7 +866,7 @@ static void rafraichir_filieres(AppUI *ui) {
         copier_str(ui->fil_noms[idx],  f->nom_complet, sizeof(ui->fil_noms[idx]));
 
         char cnt_txt[40];
-        snprintf(cnt_txt, sizeof(cnt_txt), "%d etudiant%s",
+        snprintf(cnt_txt, sizeof(cnt_txt), "%d étudiant%s",
                  f->nb_etudiants, f->nb_etudiants > 1 ? "s" : "");
         if (ui->fil_compteurs[idx])
             gtk_label_set_text(GTK_LABEL(ui->fil_compteurs[idx]), cnt_txt);
@@ -743,20 +887,19 @@ static void rafraichir_filieres(AppUI *ui) {
 
     vider_listbox(ui->fil_liste);
     Etudiant *liste = filiere_lister_etudiants(ui->db, code_actif, rech);
-    static const int W[6] = { 120, 125, 125, 65, 50, 70 };
+    static const int W[5] = { 130, 145, 145, 82, 64 };
     int count = 0;
 
     for (Etudiant *e = liste; e != NULL; e = e->suivant) {
-        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
         char niv_s[16];
         snprintf(niv_s, sizeof(niv_s), "N%d", e->niveau);
 
-        gtk_box_append(GTK_BOX(row), creer_cellule(e->cne,     W[0], 1));
-        gtk_box_append(GTK_BOX(row), creer_cellule(e->nom,     W[1], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(e->prenom,  W[2], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(e->filiere, W[3], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(niv_s,      W[4], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(e->est_fictif ? "Fictif" : "Reel", W[5], 0));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(e->cne,    W[0], 1, 0, ui->fil_sg[0]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(e->nom,    W[1], 0, 1, ui->fil_sg[1]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(e->prenom, W[2], 0, 0, ui->fil_sg[2]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(e->filiere, W[3], "pill-blue", ui->fil_sg[3]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(niv_s,      W[4], "pill-lav",  ui->fil_sg[4]));
 
         GtkWidget *lb_row = gtk_list_box_row_new();
         gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(lb_row), row);
@@ -767,7 +910,7 @@ static void rafraichir_filieres(AppUI *ui) {
     etudiant_liberer_liste(liste);
 
     char titre[160];
-    snprintf(titre, sizeof(titre), "%s (%s) — %d etudiant%s",
+    snprintf(titre, sizeof(titre), "%s (%s) — %d étudiant%s",
              nom_actif, code_actif, count, count > 1 ? "s" : "");
     gtk_label_set_text(GTK_LABEL(ui->fil_titre_liste), titre);
 }
@@ -849,7 +992,7 @@ static void on_fil_etu_ajouter(GtkButton *b, gpointer data) {
         gtk_editable_set_text(GTK_EDITABLE(ui->fil_etu_cne),    "");
         gtk_editable_set_text(GTK_EDITABLE(ui->fil_etu_nom),    "");
         gtk_editable_set_text(GTK_EDITABLE(ui->fil_etu_prenom), "");
-        afficher_msg(ui->fil_msg, "Etudiant reel ajoute a la filiere.", 0);
+        afficher_msg(ui->fil_msg, "Étudiant réel ajouté à la filière.", 0);
         interface_rafraichir_tout(ui);
     } else {
         afficher_msg(ui->fil_msg, err, 1);
@@ -860,7 +1003,7 @@ static void on_fil_etu_modifier(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->fil_etu_id_sel <= 0) {
-        afficher_msg(ui->fil_msg, "Selectionnez un etudiant dans la liste.", 1);
+        afficher_msg(ui->fil_msg, "Sélectionnez un étudiant dans la liste.", 1);
         return;
     }
     Etudiant e;
@@ -884,7 +1027,7 @@ static void on_fil_etu_modifier(GtkButton *b, gpointer data) {
 
     char err[256];
     if (etudiant_modifier(ui->db, &e, err, sizeof(err))) {
-        afficher_msg(ui->fil_msg, "Etudiant modifie et affecte a la filiere.", 0);
+        afficher_msg(ui->fil_msg, "Étudiant modifié et affecté à la filière.", 0);
         interface_rafraichir_tout(ui);
     } else {
         afficher_msg(ui->fil_msg, err, 1);
@@ -895,7 +1038,7 @@ static void on_fil_etu_supprimer(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->fil_etu_id_sel <= 0) {
-        afficher_msg(ui->fil_msg, "Selectionnez un etudiant a supprimer.", 1);
+        afficher_msg(ui->fil_msg, "Sélectionnez un étudiant à supprimer.", 1);
         return;
     }
     if (etudiant_supprimer(ui->db, ui->fil_etu_id_sel)) {
@@ -903,7 +1046,7 @@ static void on_fil_etu_supprimer(GtkButton *b, gpointer data) {
         gtk_editable_set_text(GTK_EDITABLE(ui->fil_etu_cne),    "");
         gtk_editable_set_text(GTK_EDITABLE(ui->fil_etu_nom),    "");
         gtk_editable_set_text(GTK_EDITABLE(ui->fil_etu_prenom), "");
-        afficher_msg(ui->fil_msg, "Etudiant supprime.", 0);
+        afficher_msg(ui->fil_msg, "Étudiant supprimé.", 0);
         interface_rafraichir_tout(ui);
     }
 }
@@ -917,18 +1060,6 @@ static void on_fil_etu_vider(GtkButton *b, gpointer data) {
     gtk_editable_set_text(GTK_EDITABLE(ui->fil_etu_prenom), "");
     gtk_drop_down_set_selected(GTK_DROP_DOWN(ui->fil_etu_filiere), (guint)ui->fil_index_sel);
     afficher_msg(ui->fil_msg, NULL, 0);
-}
-
-static void on_fil_vider_fictifs(GtkButton *b, gpointer data) {
-    (void)b;
-    AppUI *ui = (AppUI *)data;
-    const char *code = ui->fil_codes[ui->fil_index_sel];
-    int n = filiere_supprimer_fictifs(ui->db, code);
-    char msg[128];
-    snprintf(msg, sizeof(msg), "%d donnee(s) fictive(s) retiree(s) de %s.", n, code);
-    afficher_msg(ui->fil_msg, msg, 0);
-    ui->fil_etu_id_sel = 0;
-    interface_rafraichir_tout(ui);
 }
 
 static void on_fil_import_done(GObject *src, GAsyncResult *res, gpointer data) {
@@ -950,7 +1081,7 @@ static void on_fil_importer_vrais(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     GtkFileDialog *fd = gtk_file_dialog_new();
-    gtk_file_dialog_set_title(fd, "Importer de vrais etudiants (CSV/TXT : numero;nom;prenom;niveau)");
+    gtk_file_dialog_set_title(fd, "Importer des étudiants (CSV/TXT : CNE;nom;prénom;niveau)");
     gtk_file_dialog_open(fd, GTK_WINDOW(ui->fenetre), NULL, on_fil_import_done, ui);
     g_object_unref(fd);
 }
@@ -966,7 +1097,7 @@ static GtkWidget *creer_page_filieres(AppUI *ui) {
     GtkWidget *grille = gtk_flow_box_new();
     gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(grille), GTK_SELECTION_NONE);
     gtk_flow_box_set_min_children_per_line(GTK_FLOW_BOX(grille), 4);
-    gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(grille), 7);
+    gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(grille), 4);
     gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(grille), 10);
     gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(grille), 10);
     gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(grille), TRUE);
@@ -986,7 +1117,7 @@ static GtkWidget *creer_page_filieres(AppUI *ui) {
         gtk_widget_add_css_class(badge, "filiere-code");
 
         char cnt[40];
-        snprintf(cnt, sizeof(cnt), "%d etudiant%s",
+        snprintf(cnt, sizeof(cnt), "%d étudiant%s",
                  f->nb_etudiants, f->nb_etudiants > 1 ? "s" : "");
         GtkWidget *lbl_cnt = gtk_label_new(cnt);
         gtk_widget_add_css_class(lbl_cnt, "filiere-count");
@@ -999,6 +1130,8 @@ static GtkWidget *creer_page_filieres(AppUI *ui) {
         GtkWidget *lbl_nom = gtk_label_new(f->nom_complet);
         gtk_label_set_xalign(GTK_LABEL(lbl_nom), 0.0f);
         gtk_label_set_wrap(GTK_LABEL(lbl_nom), TRUE);
+        gtk_label_set_lines(GTK_LABEL(lbl_nom), 2);
+        gtk_label_set_ellipsize(GTK_LABEL(lbl_nom), PANGO_ELLIPSIZE_END);
         gtk_widget_add_css_class(lbl_nom, "field-label");
 
         gtk_box_append(GTK_BOX(cbox), top);
@@ -1026,51 +1159,53 @@ static GtkWidget *creer_page_filieres(AppUI *ui) {
     gtk_widget_set_hexpand(gauche, TRUE);
 
     GtkWidget *head_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    ui->fil_titre_liste = gtk_label_new("Etudiants de la filiere");
+    ui->fil_titre_liste = gtk_label_new("Étudiants de la filière");
     gtk_widget_add_css_class(ui->fil_titre_liste, "section-title");
     gtk_widget_set_hexpand(ui->fil_titre_liste, TRUE);
     gtk_widget_set_halign(ui->fil_titre_liste, GTK_ALIGN_START);
 
     ui->fil_recherche = gtk_search_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(ui->fil_recherche), "Filtrer numero ou nom...");
-    gtk_widget_set_size_request(ui->fil_recherche, 210, -1);
+    gtk_entry_set_placeholder_text(GTK_ENTRY(ui->fil_recherche), "Filtrer CNE ou nom...");
+    gtk_widget_set_size_request(ui->fil_recherche, 220, -1);
     g_signal_connect(ui->fil_recherche, "changed", G_CALLBACK(on_fil_search_change), ui);
 
     gtk_box_append(GTK_BOX(head_row), ui->fil_titre_liste);
     gtk_box_append(GTK_BOX(head_row), ui->fil_recherche);
     gtk_box_append(GTK_BOX(gauche), head_row);
 
-    static const char *COLS[6] = { "Numero (CNE)", "Nom", "Prenom", "Filiere", "Niv.", "Source" };
-    static const int W[6]      = { 120, 125, 125, 65, 50, 70 };
+    static const char *COLS[5] = { "NUMÉRO (CNE)", "NOM", "PRÉNOM", "FILIÈRE", "NIV." };
+    static const int W[5]      = { 130, 145, 145, 82, 64 };
     GtkWidget *tbl = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_vexpand(tbl, TRUE);
-    gtk_box_append(GTK_BOX(tbl), creer_entete_tableau(COLS, W, 6));
+    gtk_box_append(GTK_BOX(tbl), creer_entete_tableau_sg(COLS, W, 1, 5, ui->fil_sg));
     gtk_box_append(GTK_BOX(tbl), creer_scroll_tableau(&ui->fil_liste));
     g_signal_connect(ui->fil_liste, "row-selected", G_CALLBACK(on_fil_row_selected), ui);
     gtk_box_append(GTK_BOX(gauche), tbl);
 
     /* Formulaire droite */
     GtkWidget *droite_sc = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(droite_sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_widget_set_size_request(droite_sc, 320, -1);
     GtkWidget *droite = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(droite, "card");
+    gtk_widget_set_valign(droite, GTK_ALIGN_START);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(droite_sc), droite);
 
-    GtkWidget *ft = gtk_label_new("Affecter / Gerer un etudiant");
+    GtkWidget *ft = gtk_label_new("Affecter / Gérer un étudiant");
     gtk_widget_add_css_class(ft, "section-title");
     gtk_widget_set_halign(ft, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(droite), ft);
 
-    gtk_box_append(GTK_BOX(droite), creer_champ("Numero etudiant (CNE)", &ui->fil_etu_cne, "ex: M1234567"));
+    gtk_box_append(GTK_BOX(droite), creer_champ("Numéro étudiant (CNE)", &ui->fil_etu_cne, "ex : M12345678"));
     gtk_box_append(GTK_BOX(droite), creer_champ("Nom",    &ui->fil_etu_nom,    "Nom de famille"));
-    gtk_box_append(GTK_BOX(droite), creer_champ("Prenom", &ui->fil_etu_prenom, "Prenom"));
+    gtk_box_append(GTK_BOX(droite), creer_champ("Prénom", &ui->fil_etu_prenom, "Prénom"));
 
-    GtkWidget *lf = gtk_label_new("Filiere (affectation unique)");
+    GtkWidget *lf = gtk_label_new("Filière (affectation unique)");
     gtk_widget_add_css_class(lf, "field-label");
     gtk_widget_set_halign(lf, GTK_ALIGN_START);
     ui->fil_etu_filiere = gtk_drop_down_new_from_strings(FILIERES_ENSAH_CODES);
 
-    GtkWidget *ln = gtk_label_new("Niveau (1 a 3)");
+    GtkWidget *ln = gtk_label_new("Niveau (1 à 3)");
     gtk_widget_add_css_class(ln, "field-label");
     gtk_widget_set_halign(ln, GTK_ALIGN_START);
     ui->fil_etu_niveau = gtk_spin_button_new_with_range(1, 5, 1);
@@ -1101,24 +1236,19 @@ static GtkWidget *creer_page_filieres(AppUI *ui) {
     g_signal_connect(br, "clicked", G_CALLBACK(on_fil_etu_vider),     ui);
     gtk_box_append(GTK_BOX(b2), bd); gtk_box_append(GTK_BOX(b2), br);
 
-    GtkWidget *sep_lbl = gtk_label_new("Remplacer les donnees fictives :");
+    GtkWidget *sep_lbl = gtk_label_new("Importation par lot :");
     gtk_widget_add_css_class(sep_lbl, "muted");
     gtk_widget_set_halign(sep_lbl, GTK_ALIGN_START);
     gtk_widget_set_margin_top(sep_lbl, 6);
 
-    GtkWidget *b_imp = gtk_button_new_with_label("Importer vrais etudiants (CSV/TXT)");
+    GtkWidget *b_imp = gtk_button_new_with_label("Importer des étudiants (CSV/TXT)");
     gtk_widget_add_css_class(b_imp, "btn-secondary");
     g_signal_connect(b_imp, "clicked", G_CALLBACK(on_fil_importer_vrais), ui);
-
-    GtkWidget *b_clr = gtk_button_new_with_label("Supprimer les fictifs de cette filiere");
-    gtk_widget_add_css_class(b_clr, "btn-secondary");
-    g_signal_connect(b_clr, "clicked", G_CALLBACK(on_fil_vider_fictifs), ui);
 
     gtk_box_append(GTK_BOX(droite), b1);
     gtk_box_append(GTK_BOX(droite), b2);
     gtk_box_append(GTK_BOX(droite), sep_lbl);
     gtk_box_append(GTK_BOX(droite), b_imp);
-    gtk_box_append(GTK_BOX(droite), b_clr);
 
     gtk_box_append(GTK_BOX(split), gauche);
     gtk_box_append(GTK_BOX(split), droite_sc);
@@ -1141,20 +1271,20 @@ static void rafraichir_etudiants(AppUI *ui) {
     int tri = gtk_check_button_get_active(GTK_CHECK_BUTTON(ui->etu_tri_alpha));
 
     Etudiant *liste = etudiant_lister(ui->db, rech, fil, niv, tri);
-    static const int W[6] = { 42, 110, 140, 140, 80, 55 };
+    static const int W[6] = { 46, 120, 140, 140, 82, 64 };
 
     for (Etudiant *e = liste; e != NULL; e = e->suivant) {
-        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
         char id_s[16], niv_s[16];
         snprintf(id_s,  sizeof(id_s),  "%d",   e->id);
         snprintf(niv_s, sizeof(niv_s), "N%d",  e->niveau);
 
-        gtk_box_append(GTK_BOX(row), creer_cellule(id_s,       W[0], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(e->cne,     W[1], 1));
-        gtk_box_append(GTK_BOX(row), creer_cellule(e->nom,     W[2], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(e->prenom,  W[3], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(e->filiere, W[4], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(niv_s,      W[5], 0));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(id_s,      W[0], 0, 0, ui->etu_sg[0]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(e->cne,    W[1], 1, 0, ui->etu_sg[1]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(e->nom,    W[2], 0, 1, ui->etu_sg[2]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(e->prenom, W[3], 0, 0, ui->etu_sg[3]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(e->filiere, W[4], "pill-blue", ui->etu_sg[4]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(niv_s,      W[5], "pill-lav",  ui->etu_sg[5]));
 
         GtkWidget *lb_row = gtk_list_box_row_new();
         gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(lb_row), row);
@@ -1231,7 +1361,7 @@ static void on_etu_ajouter(GtkButton *b, gpointer data) {
     char err[256];
     int id = etudiant_ajouter(ui->db, &e, err, sizeof(err));
     if (id > 0) {
-        afficher_msg(ui->etu_msg, "Etudiant ajoute avec succes.", 0);
+        afficher_msg(ui->etu_msg, "Étudiant ajouté avec succès.", 0);
         vider_form_etudiant(ui);
         interface_rafraichir_tout(ui);
     } else {
@@ -1243,7 +1373,7 @@ static void on_etu_modifier(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->etu_id_sel <= 0) {
-        afficher_msg(ui->etu_msg, "Selectionnez un etudiant dans le tableau.", 1);
+        afficher_msg(ui->etu_msg, "Sélectionnez un étudiant dans le tableau.", 1);
         return;
     }
     Etudiant e;
@@ -1266,7 +1396,7 @@ static void on_etu_modifier(GtkButton *b, gpointer data) {
 
     char err[256];
     if (etudiant_modifier(ui->db, &e, err, sizeof(err))) {
-        afficher_msg(ui->etu_msg, "Modifications enregistrees.", 0);
+        afficher_msg(ui->etu_msg, "Modifications enregistrées.", 0);
         interface_rafraichir_tout(ui);
     } else {
         afficher_msg(ui->etu_msg, err, 1);
@@ -1277,11 +1407,11 @@ static void on_etu_supprimer(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->etu_id_sel <= 0) {
-        afficher_msg(ui->etu_msg, "Selectionnez un etudiant a supprimer.", 1);
+        afficher_msg(ui->etu_msg, "Sélectionnez un étudiant à supprimer.", 1);
         return;
     }
     if (etudiant_supprimer(ui->db, ui->etu_id_sel)) {
-        afficher_msg(ui->etu_msg, "Etudiant supprime (inscriptions retirees).", 0);
+        afficher_msg(ui->etu_msg, "Étudiant supprimé (inscriptions retirées).", 0);
         vider_form_etudiant(ui);
         interface_rafraichir_tout(ui);
     }
@@ -1327,11 +1457,11 @@ static GtkWidget *creer_page_etudiants(AppUI *ui) {
     gtk_box_append(GTK_BOX(filtres), ui->etu_tri_alpha);
     gtk_box_append(GTK_BOX(gauche), filtres);
 
-    static const char *COLS[6] = { "ID", "CNE", "Nom", "Prenom", "Filiere", "Niv." };
-    static const int W[6]      = { 42, 110, 140, 140, 80, 55 };
+    static const char *COLS[6] = { "ID", "CNE", "NOM", "PRÉNOM", "FILIÈRE", "NIV." };
+    static const int W[6]      = { 46, 120, 140, 140, 82, 64 };
     GtkWidget *tbl_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_vexpand(tbl_box, TRUE);
-    gtk_box_append(GTK_BOX(tbl_box), creer_entete_tableau(COLS, W, 6));
+    gtk_box_append(GTK_BOX(tbl_box), creer_entete_tableau_sg(COLS, W, 2, 6, ui->etu_sg));
     gtk_box_append(GTK_BOX(tbl_box), creer_scroll_tableau(&ui->etu_liste));
     g_signal_connect(ui->etu_liste, "row-selected", G_CALLBACK(on_etu_row_selected), ui);
     gtk_box_append(GTK_BOX(gauche), tbl_box);
@@ -1340,23 +1470,24 @@ static GtkWidget *creer_page_etudiants(AppUI *ui) {
     GtkWidget *droite = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_add_css_class(droite, "card");
     gtk_widget_set_size_request(droite, 300, -1);
+    gtk_widget_set_valign(droite, GTK_ALIGN_START);
 
-    GtkWidget *ft = gtk_label_new("Fiche Etudiant");
+    GtkWidget *ft = gtk_label_new("Fiche Étudiant");
     gtk_widget_add_css_class(ft, "section-title");
     gtk_widget_set_halign(ft, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(droite), ft);
 
-    gtk_box_append(GTK_BOX(droite), creer_champ("CNE",     &ui->etu_cne,     "ex: M1234567"));
+    gtk_box_append(GTK_BOX(droite), creer_champ("CNE",     &ui->etu_cne,     "ex : M12345678"));
     gtk_box_append(GTK_BOX(droite), creer_champ("Nom",     &ui->etu_nom,     "Nom de famille"));
-    gtk_box_append(GTK_BOX(droite), creer_champ("Prenom",  &ui->etu_prenom,  "Prenom"));
-    GtkWidget *lbl_f = gtk_label_new("Filiere");
+    gtk_box_append(GTK_BOX(droite), creer_champ("Prénom",  &ui->etu_prenom,  "Prénom"));
+    GtkWidget *lbl_f = gtk_label_new("Filière");
     gtk_widget_add_css_class(lbl_f, "field-label");
     gtk_widget_set_halign(lbl_f, GTK_ALIGN_START);
     ui->etu_filiere = gtk_drop_down_new_from_strings(FILIERES_ENSAH_CODES);
     gtk_box_append(GTK_BOX(droite), lbl_f);
     gtk_box_append(GTK_BOX(droite), ui->etu_filiere);
 
-    GtkWidget *lbl_n = gtk_label_new("Niveau (1 a 5)");
+    GtkWidget *lbl_n = gtk_label_new("Niveau (1 à 5)");
     gtk_widget_add_css_class(lbl_n, "field-label");
     gtk_widget_set_halign(lbl_n, GTK_ALIGN_START);
     ui->etu_niveau = gtk_spin_button_new_with_range(1, 5, 1);
@@ -1412,22 +1543,22 @@ static void rafraichir_modules(AppUI *ui) {
     int niv = (int)gtk_drop_down_get_selected(GTK_DROP_DOWN(ui->mod_filtre_niveau));
 
     Module *liste = module_lister(ui->db, rech, fil, niv);
-    static const int W[6] = { 40, 200, 75, 50, 70, 70 };
+    static const int W[6] = { 46, 220, 82, 60, 82, 86 };
 
     for (Module *m = liste; m != NULL; m = m->suivant) {
-        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-        char id_s[16], niv_s[16], dur_s[16], ins_s[16];
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+        char id_s[16], niv_s[16], dur_s[16], ins_s[24];
         snprintf(id_s,  sizeof(id_s),  "%d",     m->id);
         snprintf(niv_s, sizeof(niv_s), "N%d",    m->niveau);
         snprintf(dur_s, sizeof(dur_s), "%d min", m->duree);
-        snprintf(ins_s, sizeof(ins_s), "%d",     m->nb_inscrits);
+        snprintf(ins_s, sizeof(ins_s), "%d insc.", m->nb_inscrits);
 
-        gtk_box_append(GTK_BOX(row), creer_cellule(id_s,       W[0], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(m->nom,     W[1], 1));
-        gtk_box_append(GTK_BOX(row), creer_cellule(m->filiere, W[2], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(niv_s,      W[3], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(dur_s,      W[4], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(ins_s,      W[5], 1));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(id_s,   W[0], 0, 0, ui->mod_sg[0]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(m->nom, W[1], 1, 1, ui->mod_sg[1]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(m->filiere, W[2], "pill-blue", ui->mod_sg[2]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(niv_s,      W[3], "pill-lav",  ui->mod_sg[3]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(dur_s,      W[4], "pill-sand", ui->mod_sg[4]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(ins_s,      W[5], m->nb_inscrits > 0 ? "pill-mint" : "pill-coral", ui->mod_sg[5]));
 
         GtkWidget *lb_row = gtk_list_box_row_new();
         gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(lb_row), row);
@@ -1480,7 +1611,7 @@ static void on_mod_ajouter(GtkButton *b, gpointer data) {
 
     char err[256];
     if (module_ajouter(ui->db, &m, err, sizeof(err)) > 0) {
-        afficher_msg(ui->mod_msg, "Module ajoute.", 0);
+        afficher_msg(ui->mod_msg, "Module ajouté.", 0);
         ui->mod_id_sel = 0;
         gtk_editable_set_text(GTK_EDITABLE(ui->mod_nom), "");
         interface_rafraichir_tout(ui);
@@ -1493,7 +1624,7 @@ static void on_mod_modifier(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->mod_id_sel <= 0) {
-        afficher_msg(ui->mod_msg, "Selectionnez un module.", 1);
+        afficher_msg(ui->mod_msg, "Sélectionnez un module.", 1);
         return;
     }
     Module m;
@@ -1508,7 +1639,7 @@ static void on_mod_modifier(GtkButton *b, gpointer data) {
 
     char err[256];
     if (module_modifier(ui->db, &m, err, sizeof(err))) {
-        afficher_msg(ui->mod_msg, "Module modifie.", 0);
+        afficher_msg(ui->mod_msg, "Module modifié.", 0);
         interface_rafraichir_tout(ui);
     } else {
         afficher_msg(ui->mod_msg, err, 1);
@@ -1519,11 +1650,11 @@ static void on_mod_supprimer(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->mod_id_sel <= 0) {
-        afficher_msg(ui->mod_msg, "Selectionnez un module.", 1);
+        afficher_msg(ui->mod_msg, "Sélectionnez un module.", 1);
         return;
     }
     if (module_supprimer(ui->db, ui->mod_id_sel)) {
-        afficher_msg(ui->mod_msg, "Module supprime.", 0);
+        afficher_msg(ui->mod_msg, "Module supprimé.", 0);
         ui->mod_id_sel = 0;
         gtk_editable_set_text(GTK_EDITABLE(ui->mod_nom), "");
         interface_rafraichir_tout(ui);
@@ -1555,7 +1686,8 @@ static void on_inscr_promo(GtkButton *b, gpointer data) {
     int n = module_inscrire_promotion(ctx->ui->db, ctx->id_module);
     interface_rafraichir_tout(ctx->ui);
     char msg[128];
-    snprintf(msg, sizeof(msg), "%d etudiant(s) de la filiere/niveau inscrits.", n);
+    snprintf(msg, sizeof(msg), "%d étudiant%s de la filière/niveau inscrit%s.",
+             n, n > 1 ? "s" : "", n > 1 ? "s" : "");
     afficher_msg(ctx->ui->mod_msg, msg, 0);
     gtk_window_close(GTK_WINDOW(ctx->win));
 }
@@ -1564,7 +1696,7 @@ static void on_ouvrir_inscriptions(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->mod_id_sel <= 0) {
-        afficher_msg(ui->mod_msg, "Selectionnez d'abord un module dans la liste.", 1);
+        afficher_msg(ui->mod_msg, "Sélectionnez d'abord un module dans la liste.", 1);
         return;
     }
 
@@ -1581,7 +1713,7 @@ static void on_ouvrir_inscriptions(GtkButton *b, gpointer data) {
     gtk_widget_set_margin_end(box, 16);
     gtk_window_set_child(GTK_WINDOW(win), box);
 
-    GtkWidget *b_promo = gtk_button_new_with_label("Inscrire toute la filiere / niveau du module");
+    GtkWidget *b_promo = gtk_button_new_with_label("Inscrire toute la filière / niveau du module");
     gtk_widget_add_css_class(b_promo, "btn-primary");
     InscrCtx *pctx = g_new(InscrCtx, 1);
     pctx->ui = ui; pctx->id_module = ui->mod_id_sel; pctx->id_etudiant = 0; pctx->win = win;
@@ -1648,11 +1780,11 @@ static GtkWidget *creer_page_modules(AppUI *ui) {
     gtk_box_append(GTK_BOX(filtres), ui->mod_filtre_niveau);
     gtk_box_append(GTK_BOX(gauche), filtres);
 
-    static const char *COLS[6] = { "ID", "Module", "Filiere", "Niv.", "Duree", "Inscrits" };
-    static const int W[6]      = { 40, 200, 75, 50, 70, 70 };
+    static const char *COLS[6] = { "ID", "MODULE", "FILIÈRE", "NIV.", "DURÉE", "INSCRITS" };
+    static const int W[6]      = { 46, 220, 82, 60, 82, 86 };
     GtkWidget *tbl = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_vexpand(tbl, TRUE);
-    gtk_box_append(GTK_BOX(tbl), creer_entete_tableau(COLS, W, 6));
+    gtk_box_append(GTK_BOX(tbl), creer_entete_tableau_sg(COLS, W, 1, 6, ui->mod_sg));
     gtk_box_append(GTK_BOX(tbl), creer_scroll_tableau(&ui->mod_liste));
     g_signal_connect(ui->mod_liste, "row-selected", G_CALLBACK(on_mod_row_selected), ui);
     gtk_box_append(GTK_BOX(gauche), tbl);
@@ -1660,14 +1792,15 @@ static GtkWidget *creer_page_modules(AppUI *ui) {
     GtkWidget *droite = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_add_css_class(droite, "card");
     gtk_widget_set_size_request(droite, 300, -1);
+    gtk_widget_set_valign(droite, GTK_ALIGN_START);
 
     GtkWidget *ft = gtk_label_new("Fiche Module");
     gtk_widget_add_css_class(ft, "section-title");
     gtk_widget_set_halign(ft, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(droite), ft);
 
-    gtk_box_append(GTK_BOX(droite), creer_champ("Nom du module", &ui->mod_nom, "ex: Algorithmique"));
-    GtkWidget *lf = gtk_label_new("Filiere"); gtk_widget_add_css_class(lf, "field-label");
+    gtk_box_append(GTK_BOX(droite), creer_champ("Nom du module", &ui->mod_nom, "ex : Algorithmique"));
+    GtkWidget *lf = gtk_label_new("Filière"); gtk_widget_add_css_class(lf, "field-label");
     gtk_widget_set_halign(lf, GTK_ALIGN_START);
     ui->mod_filiere = gtk_drop_down_new_from_strings(FILIERES_ENSAH_CODES);
     gtk_box_append(GTK_BOX(droite), lf);
@@ -1679,7 +1812,7 @@ static GtkWidget *creer_page_modules(AppUI *ui) {
     GtkWidget *ls = gtk_label_new("Semestre (1-6)"); gtk_widget_add_css_class(ls, "field-label");
     gtk_widget_set_halign(ls, GTK_ALIGN_START);
     ui->mod_semestre = gtk_spin_button_new_with_range(1, 6, 1);
-    GtkWidget *ld = gtk_label_new("Duree (minutes)"); gtk_widget_add_css_class(ld, "field-label");
+    GtkWidget *ld = gtk_label_new("Durée (minutes)"); gtk_widget_add_css_class(ld, "field-label");
     gtk_widget_set_halign(ld, GTK_ALIGN_START);
     ui->mod_duree = gtk_spin_button_new_with_range(30, 240, 15);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(ui->mod_duree), 120);
@@ -1706,7 +1839,7 @@ static GtkWidget *creer_page_modules(AppUI *ui) {
     gtk_widget_add_css_class(bd, "btn-danger");
     g_signal_connect(bd, "clicked", G_CALLBACK(on_mod_supprimer), ui);
 
-    GtkWidget *bi = gtk_button_new_with_label("Gerer les inscriptions...");
+    GtkWidget *bi = gtk_button_new_with_label("Gérer les inscriptions...");
     gtk_widget_add_css_class(bi, "btn-secondary");
     g_signal_connect(bi, "clicked", G_CALLBACK(on_ouvrir_inscriptions), ui);
 
@@ -1742,20 +1875,21 @@ static void rafraichir_salles(AppUI *ui) {
     vider_listbox(ui->sal_liste);
     int dispo = gtk_check_button_get_active(GTK_CHECK_BUTTON(ui->sal_dispo_seulement));
     Salle *liste = salle_lister(ui->db, dispo);
-    static const int W[5] = { 42, 160, 85, 115, 85 };
+    static const int W[5] = { 46, 170, 100, 120, 92 };
 
     for (Salle *s = liste; s != NULL; s = s->suivant) {
-        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-        char id_s[16], cap_s[24], ex_s[16];
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+        char id_s[16], cap_s[24], ex_s[24];
         snprintf(id_s,  sizeof(id_s),  "%d",        s->id);
         snprintf(cap_s, sizeof(cap_s), "%d places", s->capacite);
-        snprintf(ex_s,  sizeof(ex_s),  "%d",        s->nb_examens);
+        snprintf(ex_s,  sizeof(ex_s),  "%d exam%s", s->nb_examens, s->nb_examens > 1 ? "s" : "");
 
-        gtk_box_append(GTK_BOX(row), creer_cellule(id_s,   W[0], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(s->nom, W[1], 1));
-        gtk_box_append(GTK_BOX(row), creer_cellule(cap_s,  W[2], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(s->disponible ? "Disponible" : "Indisponible", W[3], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(ex_s,   W[4], 0));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(id_s,   W[0], 0, 0, ui->sal_sg[0]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(s->nom, W[1], 1, 1, ui->sal_sg[1]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(cap_s, W[2], "pill-blue", ui->sal_sg[2]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(s->disponible ? "Disponible" : "Indisponible",
+                                                        W[3], s->disponible ? "pill-mint" : "pill-coral", ui->sal_sg[3]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(ex_s,  W[4], "pill-lav", ui->sal_sg[4]));
 
         GtkWidget *lb_row = gtk_list_box_row_new();
         gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(lb_row), row);
@@ -1798,7 +1932,7 @@ static void on_sal_ajouter(GtkButton *b, gpointer data) {
 
     char err[256];
     if (salle_ajouter(ui->db, &s, err, sizeof(err)) > 0) {
-        afficher_msg(ui->sal_msg, "Salle ajoutee.", 0);
+        afficher_msg(ui->sal_msg, "Salle ajoutée.", 0);
         ui->sal_id_sel = 0;
         gtk_editable_set_text(GTK_EDITABLE(ui->sal_nom), "");
         interface_rafraichir_tout(ui);
@@ -1811,7 +1945,7 @@ static void on_sal_modifier(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->sal_id_sel <= 0) {
-        afficher_msg(ui->sal_msg, "Selectionnez une salle.", 1);
+        afficher_msg(ui->sal_msg, "Sélectionnez une salle.", 1);
         return;
     }
     Salle s;
@@ -1823,7 +1957,7 @@ static void on_sal_modifier(GtkButton *b, gpointer data) {
 
     char err[256];
     if (salle_modifier(ui->db, &s, err, sizeof(err))) {
-        afficher_msg(ui->sal_msg, "Salle modifiee.", 0);
+        afficher_msg(ui->sal_msg, "Salle modifiée.", 0);
         interface_rafraichir_tout(ui);
     } else {
         afficher_msg(ui->sal_msg, err, 1);
@@ -1834,12 +1968,12 @@ static void on_sal_supprimer(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->sal_id_sel <= 0) {
-        afficher_msg(ui->sal_msg, "Selectionnez une salle.", 1);
+        afficher_msg(ui->sal_msg, "Sélectionnez une salle.", 1);
         return;
     }
     char err[256];
     if (salle_supprimer(ui->db, ui->sal_id_sel, err, sizeof(err))) {
-        afficher_msg(ui->sal_msg, "Salle supprimee.", 0);
+        afficher_msg(ui->sal_msg, "Salle supprimée.", 0);
         ui->sal_id_sel = 0;
         gtk_editable_set_text(GTK_EDITABLE(ui->sal_nom), "");
         vider_listbox(ui->sal_examens_liste);
@@ -1864,11 +1998,11 @@ static GtkWidget *creer_page_salles(AppUI *ui) {
     g_signal_connect(ui->sal_dispo_seulement, "toggled", G_CALLBACK(on_sal_dispo_toggle), ui);
     gtk_box_append(GTK_BOX(gauche), ui->sal_dispo_seulement);
 
-    static const char *COLS[5] = { "ID", "Salle", "Capacite", "Statut", "Examens" };
-    static const int W[5]      = { 42, 160, 85, 115, 85 };
+    static const char *COLS[5] = { "ID", "SALLE", "CAPACITÉ", "STATUT", "EXAMENS" };
+    static const int W[5]      = { 46, 170, 100, 120, 92 };
     GtkWidget *tbl = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_vexpand(tbl, TRUE);
-    gtk_box_append(GTK_BOX(tbl), creer_entete_tableau(COLS, W, 5));
+    gtk_box_append(GTK_BOX(tbl), creer_entete_tableau_sg(COLS, W, 1, 5, ui->sal_sg));
     gtk_box_append(GTK_BOX(tbl), creer_scroll_tableau(&ui->sal_liste));
     g_signal_connect(ui->sal_liste, "row-selected", G_CALLBACK(on_sal_row_selected), ui);
     gtk_box_append(GTK_BOX(gauche), tbl);
@@ -1882,8 +2016,8 @@ static GtkWidget *creer_page_salles(AppUI *ui) {
     gtk_widget_set_halign(ft, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(droite), ft);
 
-    gtk_box_append(GTK_BOX(droite), creer_champ("Nom de la salle", &ui->sal_nom, "ex: Amphi A"));
-    GtkWidget *lc = gtk_label_new("Capacite (places)"); gtk_widget_add_css_class(lc, "field-label");
+    gtk_box_append(GTK_BOX(droite), creer_champ("Nom de la salle", &ui->sal_nom, "ex : Amphi A"));
+    GtkWidget *lc = gtk_label_new("Capacité (places)"); gtk_widget_add_css_class(lc, "field-label");
     gtk_widget_set_halign(lc, GTK_ALIGN_START);
     ui->sal_capacite = gtk_spin_button_new_with_range(5, 1000, 5);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(ui->sal_capacite), 40);
@@ -1915,7 +2049,7 @@ static GtkWidget *creer_page_salles(AppUI *ui) {
     gtk_box_append(GTK_BOX(droite), b1);
     gtk_box_append(GTK_BOX(droite), bd);
 
-    GtkWidget *lt = gtk_label_new("Examens affectes a cette salle :");
+    GtkWidget *lt = gtk_label_new("Examens affectés à cette salle :");
     gtk_widget_add_css_class(lt, "field-label");
     gtk_widget_set_halign(lt, GTK_ALIGN_START);
     gtk_widget_set_margin_top(lt, 8);
@@ -1935,18 +2069,19 @@ static void rafraichir_surveillants(AppUI *ui) {
     vider_listbox(ui->surv_liste);
     const char *rech = gtk_editable_get_text(GTK_EDITABLE(ui->surv_recherche));
     Surveillant *liste = surveillant_lister(ui->db, rech);
-    static const int W[5] = { 150, 120, 120, 175, 85 };
+    static const int W[5] = { 150, 120, 120, 190, 108 };
 
     for (Surveillant *s = liste; s != NULL; s = s->suivant) {
-        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-        char nb_s[16];
-        snprintf(nb_s, sizeof(nb_s), "%d", s->nb_surveillances);
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+        char nb_s[24];
+        snprintf(nb_s, sizeof(nb_s), "%d séance%s",
+                 s->nb_surveillances, s->nb_surveillances > 1 ? "s" : "");
 
-        gtk_box_append(GTK_BOX(row), creer_cellule(s->code,   W[0], 1));
-        gtk_box_append(GTK_BOX(row), creer_cellule(s->nom,    W[1], 1));
-        gtk_box_append(GTK_BOX(row), creer_cellule(s->prenom, W[2], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(s->email,  W[3], 0));
-        gtk_box_append(GTK_BOX(row), creer_cellule(nb_s,      W[4], 1));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(s->code,   W[0], 1, 0, ui->surv_sg[0]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(s->nom,    W[1], 1, 0, ui->surv_sg[1]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(s->prenom, W[2], 0, 0, ui->surv_sg[2]));
+        gtk_box_append(GTK_BOX(row), creer_cellule_sg(s->email,  W[3], 0, 1, ui->surv_sg[3]));
+        gtk_box_append(GTK_BOX(row), creer_pill_cell_sg(nb_s,    W[4], s->nb_surveillances > 0 ? "pill-blue" : "pill-sand", ui->surv_sg[4]));
 
         GtkWidget *lb_row = gtk_list_box_row_new();
         gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(lb_row), row);
@@ -1988,7 +2123,7 @@ static void on_surv_ajouter(GtkButton *b, gpointer data) {
 
     char err[256];
     if (surveillant_ajouter(ui->db, &s, err, sizeof(err)) > 0) {
-        afficher_msg(ui->surv_msg, "Surveillant ajoute.", 0);
+        afficher_msg(ui->surv_msg, "Surveillant ajouté.", 0);
         ui->surv_id_sel = 0;
         gtk_editable_set_text(GTK_EDITABLE(ui->surv_nom),    "");
         gtk_editable_set_text(GTK_EDITABLE(ui->surv_prenom), "");
@@ -2003,7 +2138,7 @@ static void on_surv_modifier(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->surv_id_sel <= 0) {
-        afficher_msg(ui->surv_msg, "Selectionnez un surveillant.", 1);
+        afficher_msg(ui->surv_msg, "Sélectionnez un surveillant.", 1);
         return;
     }
     Surveillant s;
@@ -2015,7 +2150,7 @@ static void on_surv_modifier(GtkButton *b, gpointer data) {
 
     char err[256];
     if (surveillant_modifier(ui->db, &s, err, sizeof(err))) {
-        afficher_msg(ui->surv_msg, "Surveillant modifie.", 0);
+        afficher_msg(ui->surv_msg, "Surveillant modifié.", 0);
         interface_rafraichir_tout(ui);
     } else {
         afficher_msg(ui->surv_msg, err, 1);
@@ -2026,11 +2161,11 @@ static void on_surv_supprimer(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->surv_id_sel <= 0) {
-        afficher_msg(ui->surv_msg, "Selectionnez un surveillant.", 1);
+        afficher_msg(ui->surv_msg, "Sélectionnez un surveillant.", 1);
         return;
     }
     if (surveillant_supprimer(ui->db, ui->surv_id_sel)) {
-        afficher_msg(ui->surv_msg, "Surveillant supprime.", 0);
+        afficher_msg(ui->surv_msg, "Surveillant supprimé.", 0);
         ui->surv_id_sel = 0;
         gtk_editable_set_text(GTK_EDITABLE(ui->surv_nom),    "");
         gtk_editable_set_text(GTK_EDITABLE(ui->surv_prenom), "");
@@ -2055,11 +2190,11 @@ static GtkWidget *creer_page_surveillants(AppUI *ui) {
     g_signal_connect(ui->surv_recherche, "changed", G_CALLBACK(on_surv_search), ui);
     gtk_box_append(GTK_BOX(gauche), ui->surv_recherche);
 
-    static const char *COLS[5] = { "Code / ID", "Nom", "Prenom", "Email", "Surveillances" };
-    static const int W[5]      = { 150, 120, 120, 175, 85 };
+    static const char *COLS[5] = { "CODE / ID", "NOM", "PRÉNOM", "EMAIL", "SURVEILLANCES" };
+    static const int W[5]      = { 150, 120, 120, 190, 108 };
     GtkWidget *tbl = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_vexpand(tbl, TRUE);
-    gtk_box_append(GTK_BOX(tbl), creer_entete_tableau(COLS, W, 5));
+    gtk_box_append(GTK_BOX(tbl), creer_entete_tableau_sg(COLS, W, 3, 5, ui->surv_sg));
     gtk_box_append(GTK_BOX(tbl), creer_scroll_tableau(&ui->surv_liste));
     g_signal_connect(ui->surv_liste, "row-selected", G_CALLBACK(on_surv_row_selected), ui);
     gtk_box_append(GTK_BOX(gauche), tbl);
@@ -2067,6 +2202,7 @@ static GtkWidget *creer_page_surveillants(AppUI *ui) {
     GtkWidget *droite = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_add_css_class(droite, "card");
     gtk_widget_set_size_request(droite, 300, -1);
+    gtk_widget_set_valign(droite, GTK_ALIGN_START);
 
     GtkWidget *ft = gtk_label_new("Fiche Surveillant");
     gtk_widget_add_css_class(ft, "section-title");
@@ -2074,7 +2210,7 @@ static GtkWidget *creer_page_surveillants(AppUI *ui) {
     gtk_box_append(GTK_BOX(droite), ft);
 
     gtk_box_append(GTK_BOX(droite), creer_champ("Nom",    &ui->surv_nom,    "Nom"));
-    gtk_box_append(GTK_BOX(droite), creer_champ("Prenom", &ui->surv_prenom, "Prenom"));
+    gtk_box_append(GTK_BOX(droite), creer_champ("Prénom", &ui->surv_prenom, "Prénom"));
     gtk_box_append(GTK_BOX(droite), creer_champ("Email",  &ui->surv_email,  "nom@ensah.ma"));
 
     ui->surv_msg = gtk_label_new("");
@@ -2208,16 +2344,21 @@ static void formater_jour_date(const char *iso, char *out, size_t max) {
     }
 }
 
-static const char *classe_css_filiere(const char *filiere) {
-    if (filiere == NULL) return "";
-    if (strcmp(filiere, "GI")   == 0) return "edt-fil-GI";
-    if (strcmp(filiere, "ID")   == 0) return "edt-fil-ID";
-    if (strcmp(filiere, "TDIA") == 0) return "edt-fil-TDIA";
-    if (strcmp(filiere, "GC")   == 0) return "edt-fil-GC";
-    if (strcmp(filiere, "GEER") == 0) return "edt-fil-GEER";
-    if (strcmp(filiere, "GEE")  == 0) return "edt-fil-GEE";
-    if (strcmp(filiere, "GM")   == 0) return "edt-fil-GM";
-    return "";
+static const char *classe_css_niveau(int niveau) {
+    if (niveau == 1) return "edt-niv-1";
+    if (niveau == 2) return "edt-niv-2";
+    return "edt-niv-3";
+}
+
+static const char *classe_pill_filiere(const char *filiere) {
+    if (filiere == NULL) return "pill-blue";
+    if (strcmp(filiere, "GI") == 0)   return "pill-blue";
+    if (strcmp(filiere, "ID") == 0)   return "pill-lav";
+    if (strcmp(filiere, "TDIA") == 0) return "pill-royal";
+    if (strcmp(filiere, "GC") == 0)   return "pill-sand";
+    if (strcmp(filiere, "GEER") == 0) return "pill-mint";
+    if (strcmp(filiere, "GEE") == 0)  return "pill-blue";
+    return "pill-lav";
 }
 
 static Examen *filtrer_examens_filiere(sqlite3 *db, FiltrePeriode per,
@@ -2289,8 +2430,9 @@ static GtkWidget *construire_grille_filiere(Examen *liste, const char *code_fil,
     gtk_widget_set_valign(grid, GTK_ALIGN_START);
     gtk_widget_set_vexpand(grid, FALSE);
 
-    GtkWidget *coin = gtk_label_new("Creneau \\ Date");
+    GtkWidget *coin = gtk_label_new("Créneau \\ Date");
     gtk_widget_add_css_class(coin, "edt-corner");
+    gtk_widget_add_css_class(coin, "num-tabular");
     gtk_widget_set_size_request(coin, 114, -1);
     gtk_grid_attach(GTK_GRID(grid), coin, 0, 0, 1, 1);
 
@@ -2299,6 +2441,7 @@ static GtkWidget *construire_grille_filiere(Examen *liste, const char *code_fil,
         formater_jour_date(dates[d], d_lbl, sizeof(d_lbl));
         GtkWidget *hd = gtk_label_new(d_lbl);
         gtk_widget_add_css_class(hd, "edt-col-head");
+        gtk_widget_add_css_class(hd, "num-tabular");
         gtk_widget_set_size_request(hd, 195, -1);
         gtk_widget_set_hexpand(hd, TRUE);
         gtk_grid_attach(GTK_GRID(grid), hd, d + 1, 0, 1, 1);
@@ -2307,6 +2450,7 @@ static GtkWidget *construire_grille_filiere(Examen *liste, const char *code_fil,
     for (int c = 0; c < nb_creneaux; c++) {
         GtkWidget *hc = gtk_label_new(creneaux[c]);
         gtk_widget_add_css_class(hc, "edt-row-head");
+        gtk_widget_add_css_class(hc, "num-tabular");
         gtk_widget_set_size_request(hc, 114, -1);
         gtk_widget_set_vexpand(hc, FALSE);
         gtk_grid_attach(GTK_GRID(grid), hc, 0, c + 1, 1, 1);
@@ -2334,9 +2478,11 @@ static GtkWidget *construire_grille_filiere(Examen *liste, const char *code_fil,
                 snprintf(eff, sizeof(eff), "%d/%d pl.", ex->nb_inscrits, ex->capacite_salle);
 
                 GtkWidget *pill = gtk_label_new(tag);
-                gtk_widget_add_css_class(pill, "edt-pill");
+                gtk_widget_add_css_class(pill, "pill-badge");
+                gtk_widget_add_css_class(pill, ex->niveau == 1 ? "pill-blue" : (ex->niveau == 2 ? "pill-lav" : "pill-mint"));
                 GtkWidget *leff = gtk_label_new(eff);
-                gtk_widget_add_css_class(leff, "edt-meta");
+                gtk_widget_add_css_class(leff, "edt-pill");
+                gtk_widget_add_css_class(leff, "num-tabular");
                 gtk_widget_set_hexpand(leff, TRUE);
                 gtk_widget_set_halign(leff, GTK_ALIGN_END);
                 gtk_box_append(GTK_BOX(top_row), pill);
@@ -2362,8 +2508,7 @@ static GtkWidget *construire_grille_filiere(Examen *liste, const char *code_fil,
                 if (cliquable) {
                     GtkWidget *btn = gtk_button_new();
                     gtk_widget_add_css_class(btn, "edt-exam-card");
-                    const char *cfil = classe_css_filiere(ex->filiere);
-                    if (cfil[0] != '\0') gtk_widget_add_css_class(btn, cfil);
+                    gtk_widget_add_css_class(btn, classe_css_niveau(ex->niveau));
                     if (ui != NULL && ex->id == ui->ex_id_sel)
                         gtk_widget_add_css_class(btn, "selected");
                     gtk_button_set_child(GTK_BUTTON(btn), card_box);
@@ -2375,8 +2520,7 @@ static GtkWidget *construire_grille_filiere(Examen *liste, const char *code_fil,
                     gtk_box_append(GTK_BOX(cell), btn);
                 } else {
                     gtk_widget_add_css_class(card_box, "edt-exam-card");
-                    const char *cfil = classe_css_filiere(ex->filiere);
-                    if (cfil[0] != '\0') gtk_widget_add_css_class(card_box, cfil);
+                    gtk_widget_add_css_class(card_box, classe_css_niveau(ex->niveau));
                     gtk_box_append(GTK_BOX(cell), card_box);
                 }
                 nb_dans_cell++;
@@ -2431,7 +2575,8 @@ static void remplir_emploi_du_temps(GtkWidget *scroll, Examen *liste,
         /* En-tête de la filière */
         GtkWidget *hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
         GtkWidget *badge = gtk_label_new(f->code);
-        gtk_widget_add_css_class(badge, "filiere-code");
+        gtk_widget_add_css_class(badge, "pill-badge");
+        gtk_widget_add_css_class(badge, classe_pill_filiere(f->code));
 
         char titre_f[140], cnt_f[40];
         snprintf(titre_f, sizeof(titre_f), "Emploi du temps — %s", f->nom_complet);
@@ -2444,6 +2589,7 @@ static void remplir_emploi_du_temps(GtkWidget *scroll, Examen *liste,
 
         GtkWidget *lcnt = gtk_label_new(cnt_f);
         gtk_widget_add_css_class(lcnt, "badge-status");
+        gtk_widget_add_css_class(lcnt, "num-tabular");
 
         gtk_box_append(GTK_BOX(hdr), badge);
         gtk_box_append(GTK_BOX(hdr), ltit);
@@ -2459,7 +2605,7 @@ static void remplir_emploi_du_temps(GtkWidget *scroll, Examen *liste,
             gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(hscroll), grid);
             gtk_box_append(GTK_BOX(sec), hscroll);
         } else {
-            GtkWidget *vide = gtk_label_new("Aucun examen programme pour cette filiere sur la periode.");
+            GtkWidget *vide = gtk_label_new("Aucun examen programmé pour cette filière sur la période.");
             gtk_widget_add_css_class(vide, "muted");
             gtk_widget_set_halign(vide, GTK_ALIGN_START);
             gtk_box_append(GTK_BOX(sec), vide);
@@ -2471,7 +2617,7 @@ static void remplir_emploi_du_temps(GtkWidget *scroll, Examen *liste,
     filiere_liberer_liste(fils);
 
     if (sections_ajoutees == 0) {
-        GtkWidget *vide = gtk_label_new("Aucune filiere a afficher.");
+        GtkWidget *vide = gtk_label_new("Aucune filière à afficher.");
         gtk_widget_add_css_class(vide, "muted");
         gtk_box_append(GTK_BOX(pile), vide);
     }
@@ -2559,7 +2705,7 @@ static void on_verifier_conflits(GtkButton *b, gpointer data) {
     int n = examen_verifier_conflits(ui->db, &ex, ui->ex_id_sel > 0 ? ui->ex_id_sel : -1,
                                      rapport, sizeof(rapport));
     if (n == 0)
-        afficher_msg(ui->ex_conflit_lbl, "Aucun conflit detecte — creneau valide.", 0);
+        afficher_msg(ui->ex_conflit_lbl, "Aucun conflit détecté — créneau valide.", 0);
     else
         afficher_msg(ui->ex_conflit_lbl, rapport, 1);
 }
@@ -2572,11 +2718,11 @@ static void on_ex_ajouter(GtkButton *b, gpointer data) {
     char rapport[1024];
     if (examen_ajouter(ui->db, &ex, rapport, sizeof(rapport)) > 0) {
         ui->ex_id_sel = 0;
-        afficher_msg(ui->ex_conflit_lbl, "Examen programme sans conflit.", 0);
+        afficher_msg(ui->ex_conflit_lbl, "Examen programmé sans conflit.", 0);
         interface_rafraichir_tout(ui);
     } else {
         afficher_msg(ui->ex_conflit_lbl, rapport, 1);
-        afficher_alerte(ui, "Conflit de planification detecte", rapport);
+        afficher_alerte(ui, "Conflit de planification détecté", rapport);
     }
 }
 
@@ -2584,18 +2730,18 @@ static void on_ex_modifier(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->ex_id_sel <= 0) {
-        afficher_msg(ui->ex_conflit_lbl, "Selectionnez un examen dans le planning.", 1);
+        afficher_msg(ui->ex_conflit_lbl, "Sélectionnez un examen dans le planning.", 1);
         return;
     }
     Examen ex;
     lire_formulaire_examen(ui, &ex);
     char rapport[1024];
     if (examen_modifier(ui->db, &ex, rapport, sizeof(rapport))) {
-        afficher_msg(ui->ex_conflit_lbl, "Examen modifie sans conflit.", 0);
+        afficher_msg(ui->ex_conflit_lbl, "Examen modifié sans conflit.", 0);
         interface_rafraichir_tout(ui);
     } else {
         afficher_msg(ui->ex_conflit_lbl, rapport, 1);
-        afficher_alerte(ui, "Conflit detecte lors de la modification", rapport);
+        afficher_alerte(ui, "Conflit détecté lors de la modification", rapport);
     }
 }
 
@@ -2603,12 +2749,12 @@ static void on_ex_supprimer(GtkButton *b, gpointer data) {
     (void)b;
     AppUI *ui = (AppUI *)data;
     if (ui->ex_id_sel <= 0) {
-        afficher_msg(ui->ex_conflit_lbl, "Selectionnez un examen a supprimer.", 1);
+        afficher_msg(ui->ex_conflit_lbl, "Sélectionnez un examen à supprimer.", 1);
         return;
     }
     if (examen_supprimer(ui->db, ui->ex_id_sel)) {
         ui->ex_id_sel = 0;
-        afficher_msg(ui->ex_conflit_lbl, "Examen supprime.", 0);
+        afficher_msg(ui->ex_conflit_lbl, "Examen supprimé.", 0);
         interface_rafraichir_tout(ui);
     }
 }
@@ -2660,7 +2806,7 @@ static GtkWidget *creer_page_planification(AppUI *ui) {
 
     /* Heures */
     GtkWidget *h_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append(GTK_BOX(h_row), creer_champ("Debut (HH:MM)", &ui->ex_debut, "08:30"));
+    gtk_box_append(GTK_BOX(h_row), creer_champ("Début (HH:MM)", &ui->ex_debut, "08:30"));
     gtk_box_append(GTK_BOX(h_row), creer_champ("Fin (HH:MM)",   &ui->ex_fin,   "10:30"));
     gtk_editable_set_text(GTK_EDITABLE(ui->ex_debut), "08:30");
     gtk_editable_set_text(GTK_EDITABLE(ui->ex_fin),   "10:30");
@@ -2686,7 +2832,7 @@ static GtkWidget *creer_page_planification(AppUI *ui) {
     gtk_widget_set_visible(ui->ex_conflit_lbl, FALSE);
     gtk_box_append(GTK_BOX(form), ui->ex_conflit_lbl);
 
-    GtkWidget *bv = gtk_button_new_with_label("Verifier les conflits");
+    GtkWidget *bv = gtk_button_new_with_label("Vérifier les conflits");
     gtk_widget_add_css_class(bv, "btn-secondary");
     g_signal_connect(bv, "clicked", G_CALLBACK(on_verifier_conflits), ui);
     gtk_box_append(GTK_BOX(form), bv);
@@ -2700,7 +2846,7 @@ static GtkWidget *creer_page_planification(AppUI *ui) {
     g_signal_connect(bm, "clicked", G_CALLBACK(on_ex_modifier), ui);
     gtk_box_append(GTK_BOX(b1), ba); gtk_box_append(GTK_BOX(b1), bm);
 
-    GtkWidget *bd = gtk_button_new_with_label("Supprimer l'examen selectionne");
+    GtkWidget *bd = gtk_button_new_with_label("Supprimer l'examen sélectionné");
     gtk_widget_add_css_class(bd, "btn-danger");
     g_signal_connect(bd, "clicked", G_CALLBACK(on_ex_supprimer), ui);
     gtk_box_append(GTK_BOX(form), b1);
@@ -2790,11 +2936,11 @@ static void on_export_save_done(GObject *src, GAsyncResult *res, gpointer data) 
 
         if (ok) {
             char msg[512];
-            snprintf(msg, sizeof(msg), "Export %s reussi : %s",
+            snprintf(msg, sizeof(msg), "Export %s réussi : %s",
                      ctx->est_pdf ? "PDF" : "CSV", path);
             afficher_msg(ctx->ui->gen_rapport_lbl, msg, 0);
         } else {
-            afficher_msg(ctx->ui->gen_rapport_lbl, "Echec de l'ecriture du fichier.", 1);
+            afficher_msg(ctx->ui->gen_rapport_lbl, "Échec de l'écriture du fichier.", 1);
         }
         g_free(path);
         g_object_unref(file);
@@ -2843,11 +2989,11 @@ static void on_draw_page(GtkPrintOperation *op, GtkPrintContext *ctx,
 
     cairo_select_font_face(cr, "Inter", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
     cairo_set_font_size(cr, 14.0);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
     cairo_move_to(cr, 20, 30);
     cairo_show_text(cr, "PLANNING DES EXAMENS — ENSAH");
 
-    cairo_set_source_rgb(cr, 0.106, 0.310, 0.612); /* #1B4F9C */
+    cairo_set_source_rgb(cr, 0.137, 0.306, 0.529); /* #234E87 */
     cairo_set_line_width(cr, 1.2);
     cairo_move_to(cr, 20, 38);
     cairo_line_to(cr, w - 20, 38);
@@ -2855,7 +3001,7 @@ static void on_draw_page(GtkPrintOperation *op, GtkPrintContext *ctx,
 
     double y = 55.0;
     cairo_set_font_size(cr, 9.5);
-    cairo_set_source_rgb(cr, 0.059, 0.090, 0.165); /* #0F172A */
+    cairo_set_source_rgb(cr, 0.086, 0.125, 0.200); /* #162033 */
     int idx = 0;
     int start = page_nr * ps->lignes_par_page;
     int end   = start + ps->lignes_par_page;
@@ -2910,30 +3056,30 @@ static GtkWidget *creer_page_generation(AppUI *ui) {
     gtk_widget_add_css_class(barre, "card");
 
     ui->gen_date_debut = gtk_entry_new();
-    gtk_editable_set_text(GTK_EDITABLE(ui->gen_date_debut), "2027-01-12");
+    gtk_editable_set_text(GTK_EDITABLE(ui->gen_date_debut), "2027-01-11");
     gtk_widget_set_size_request(ui->gen_date_debut, 105, -1);
 
     ui->gen_nb_jours = gtk_spin_button_new_with_range(1, 30, 1);
-    gtk_spin_button_set_value(GTK_SPIN_BUTTON(ui->gen_nb_jours), 5);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(ui->gen_nb_jours), 10);
 
     ui->gen_filtre_filiere = gtk_drop_down_new_from_strings(FILIERES_FILTRE);
     g_signal_connect(ui->gen_filtre_filiere, "notify::selected", G_CALLBACK(on_gen_filtre_change), ui);
 
-    GtkWidget *b_gen = gtk_button_new_with_label("Generer automatiquement");
+    GtkWidget *b_gen = gtk_button_new_with_label("Générer automatiquement");
     GtkWidget *b_prt = gtk_button_new_with_label("Imprimer");
     GtkWidget *b_csv = gtk_button_new_with_label("Exporter CSV");
     GtkWidget *b_pdf = gtk_button_new_with_label("Exporter PDF");
     gtk_widget_add_css_class(b_gen, "btn-primary");
     gtk_widget_add_css_class(b_prt, "btn-secondary");
-    gtk_widget_add_css_class(b_csv, "btn-success");
-    gtk_widget_add_css_class(b_pdf, "btn-primary");
+    gtk_widget_add_css_class(b_csv, "btn-secondary");
+    gtk_widget_add_css_class(b_pdf, "btn-success");
 
     g_signal_connect(b_gen, "clicked", G_CALLBACK(on_generer_auto),     ui);
     g_signal_connect(b_prt, "clicked", G_CALLBACK(on_imprimer_btn),     ui);
     g_signal_connect(b_csv, "clicked", G_CALLBACK(on_exporter_csv_btn), ui);
     g_signal_connect(b_pdf, "clicked", G_CALLBACK(on_exporter_pdf_btn), ui);
 
-    gtk_box_append(GTK_BOX(barre), gtk_label_new("Debut :"));
+    gtk_box_append(GTK_BOX(barre), gtk_label_new("Début :"));
     gtk_box_append(GTK_BOX(barre), ui->gen_date_debut);
     gtk_box_append(GTK_BOX(barre), gtk_label_new("Jours :"));
     gtk_box_append(GTK_BOX(barre), ui->gen_nb_jours);
@@ -2954,7 +3100,7 @@ static GtkWidget *creer_page_generation(AppUI *ui) {
     gtk_widget_add_css_class(card_edt, "card");
     gtk_widget_set_vexpand(card_edt, TRUE);
 
-    GtkWidget *tit_edt = gtk_label_new("Emploi du temps des examens (Creneaux x Dates)");
+    GtkWidget *tit_edt = gtk_label_new("Emploi du temps des examens (Créneaux × Dates)");
     gtk_widget_add_css_class(tit_edt, "section-title");
     gtk_widget_set_halign(tit_edt, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(card_edt), tit_edt);
@@ -2999,11 +3145,11 @@ static void actualiser_etat_role_login(AppUI *ui) {
     if (ui->login_role_sel == ROLE_ADMIN) {
         gtk_widget_add_css_class(ui->login_role_admin, "active");
         gtk_label_set_text(GTK_LABEL(ui->login_info_role),
-            "Portail Administrateur — acces complet (defaut : admin / admin123)");
+            "Portail Administrateur — accès complet (défaut : admin / admin123)");
         if (ui->login_user_lbl)
             gtk_label_set_text(GTK_LABEL(ui->login_user_lbl), "Identifiant");
         if (ui->login_user) {
-            gtk_entry_set_placeholder_text(GTK_ENTRY(ui->login_user), "ex: admin");
+            gtk_entry_set_placeholder_text(GTK_ENTRY(ui->login_user), "ex : admin");
             const char *cur = gtk_editable_get_text(GTK_EDITABLE(ui->login_user));
             if (cur == NULL || cur[0] == '\0' || strcmp(cur, ex_surv) == 0 || strcmp(cur, "surv1") == 0)
                 gtk_editable_set_text(GTK_EDITABLE(ui->login_user), "admin");
@@ -3011,29 +3157,29 @@ static void actualiser_etat_role_login(AppUI *ui) {
     } else if (ui->login_role_sel == ROLE_ETUDIANT) {
         gtk_widget_add_css_class(ui->login_role_etudiant, "active");
         gtk_label_set_text(GTK_LABEL(ui->login_info_role),
-            "Espace Etudiant — connectez-vous avec votre CNE (Lettre + 7/8 chiffres, ex: G1300101)");
+            "Espace Étudiant — connectez-vous avec votre CNE (ex : M12345678 ou ENSAH-GI-001)");
         if (ui->login_user_lbl)
             gtk_label_set_text(GTK_LABEL(ui->login_user_lbl), "CNE");
         if (ui->login_user) {
-            gtk_entry_set_placeholder_text(GTK_ENTRY(ui->login_user), "ex: M1234567");
+            gtk_entry_set_placeholder_text(GTK_ENTRY(ui->login_user), "ex : M12345678");
             const char *cur = gtk_editable_get_text(GTK_EDITABLE(ui->login_user));
             if (cur != NULL && (strcmp(cur, "admin") == 0 || strcmp(cur, ex_surv) == 0 || strcmp(cur, "surv1") == 0))
                 gtk_editable_set_text(GTK_EDITABLE(ui->login_user), "");
         }
     } else {
         gtk_widget_add_css_class(ui->login_role_surveillant, "active");
-        char info[160], ph[96];
+        char info[180], ph[96];
         snprintf(info, sizeof(info),
-                 "Espace Surveillant — code nom.prenom ou email (ex: %s / surv123)", ex_surv);
-        snprintf(ph, sizeof(ph), "ex: %s", ex_surv);
+                 "Espace Surveillant — identifiant, code ou email (ex : surv1 / %s / surv123)", ex_surv);
+        snprintf(ph, sizeof(ph), "ex : surv1 ou %s", ex_surv);
         gtk_label_set_text(GTK_LABEL(ui->login_info_role), info);
         if (ui->login_user_lbl)
-            gtk_label_set_text(GTK_LABEL(ui->login_user_lbl), "Code (nom.prenom) ou Email");
+            gtk_label_set_text(GTK_LABEL(ui->login_user_lbl), "Identifiant, code ou email");
         if (ui->login_user) {
             gtk_entry_set_placeholder_text(GTK_ENTRY(ui->login_user), ph);
             const char *cur = gtk_editable_get_text(GTK_EDITABLE(ui->login_user));
             if (cur == NULL || cur[0] == '\0' || strcmp(cur, "admin") == 0)
-                gtk_editable_set_text(GTK_EDITABLE(ui->login_user), ex_surv);
+                gtk_editable_set_text(GTK_EDITABLE(ui->login_user), "surv1");
         }
     }
     afficher_msg(ui->login_msg, NULL, 0);
@@ -3074,7 +3220,7 @@ static void tenter_connexion(AppUI *ui) {
     if (ui->login_role_sel == ROLE_ETUDIANT) {
         if (u.role != ROLE_ETUDIANT || u.id_etudiant <= 0) {
             afficher_msg(ui->login_msg,
-                         "Acces refuse : veuillez saisir un CNE etudiant valide.", 1);
+                         "Accès refusé : veuillez saisir un CNE étudiant valide.", 1);
             return;
         }
         ui->utilisateur_courant = u;
@@ -3088,7 +3234,7 @@ static void tenter_connexion(AppUI *ui) {
     if (ui->login_role_sel == ROLE_SURVEILLANT) {
         if (u.role != ROLE_SURVEILLANT || u.id_surveillant <= 0) {
             afficher_msg(ui->login_msg,
-                         "Acces refuse : ce compte n'est pas un compte Surveillant.", 1);
+                         "Accès refusé : ce compte n'est pas un compte Surveillant.", 1);
             return;
         }
         ui->utilisateur_courant = u;
@@ -3100,7 +3246,7 @@ static void tenter_connexion(AppUI *ui) {
     }
 
     if (u.role != ROLE_ADMIN) {
-        afficher_msg(ui->login_msg, "Acces refuse : ce compte n'est pas Administrateur.", 1);
+        afficher_msg(ui->login_msg, "Accès refusé : ce compte n'est pas Administrateur.", 1);
         return;
     }
 
@@ -3261,14 +3407,14 @@ static GtkWidget *creer_vue_login(AppUI *ui) {
     gtk_widget_add_css_class(sub, "brand-sub");
     gtk_widget_set_halign(sub, GTK_ALIGN_START);
 
-    GtkWidget *tit = gtk_label_new("Connexion a l'application");
+    GtkWidget *tit = gtk_label_new("Connexion à l'application");
     gtk_widget_add_css_class(tit, "login-title");
     gtk_widget_set_halign(tit, GTK_ALIGN_START);
 
-    /* Sélecteur de profil : Admin / Etudiant / Surveillant */
+    /* Sélecteur de profil : Admin / Étudiant / Surveillant */
     GtkWidget *roles_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     ui->login_role_admin       = gtk_button_new_with_label("Administrateur");
-    ui->login_role_etudiant    = gtk_button_new_with_label("Etudiant");
+    ui->login_role_etudiant    = gtk_button_new_with_label("Étudiant");
     ui->login_role_surveillant = gtk_button_new_with_label("Surveillant");
     gtk_widget_add_css_class(ui->login_role_admin,       "role-pill");
     gtk_widget_add_css_class(ui->login_role_etudiant,    "role-pill");
@@ -3365,17 +3511,23 @@ static GtkWidget *creer_sidebar(AppUI *ui) {
     gtk_widget_add_css_class(sidebar, "sidebar");
     gtk_widget_set_size_request(sidebar, 235, -1);
 
-    GtkWidget *brand = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
-    gtk_widget_set_margin_bottom(brand, 18);
-    gtk_widget_set_margin_start(brand, 8);
-    GtkWidget *sub = gtk_label_new("ENSAH • C99 + SQLITE");
-    gtk_widget_add_css_class(sub, "brand-sub");
-    gtk_widget_set_halign(sub, GTK_ALIGN_START);
-    GtkWidget *tit = gtk_label_new("PlanifExamens Pro");
-    gtk_widget_add_css_class(tit, "brand-title");
-    gtk_widget_set_halign(tit, GTK_ALIGN_START);
-    gtk_box_append(GTK_BOX(brand), sub);
-    gtk_box_append(GTK_BOX(brand), tit);
+    GtkWidget *brand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_widget_set_margin_bottom(brand, 20);
+    gtk_widget_set_margin_start(brand, 6);
+    GtkWidget *logo = gtk_label_new("PE");
+    gtk_widget_add_css_class(logo, "stu-logo-badge");
+    gtk_widget_set_valign(logo, GTK_ALIGN_CENTER);
+    GtkWidget *bt = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
+    GtkWidget *b1 = gtk_label_new("ENSAH");
+    gtk_widget_add_css_class(b1, "brand-title");
+    gtk_widget_set_halign(b1, GTK_ALIGN_START);
+    GtkWidget *b2 = gtk_label_new("PlanifExamens Pro");
+    gtk_widget_add_css_class(b2, "brand-sub");
+    gtk_widget_set_halign(b2, GTK_ALIGN_START);
+    gtk_box_append(GTK_BOX(bt), b1);
+    gtk_box_append(GTK_BOX(bt), b2);
+    gtk_box_append(GTK_BOX(brand), logo);
+    gtk_box_append(GTK_BOX(brand), bt);
     gtk_box_append(GTK_BOX(sidebar), brand);
 
     for (int i = 0; i < 8; i++) {
@@ -3398,27 +3550,38 @@ static GtkWidget *creer_sidebar(AppUI *ui) {
     gtk_widget_set_vexpand(spacer, TRUE);
     gtk_box_append(GTK_BOX(sidebar), spacer);
 
-    GtkWidget *u_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+    GtkWidget *u_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_widget_add_css_class(u_box, "sidebar-user");
+    GtkWidget *u_top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    GtkWidget *u_av = gtk_label_new("AD");
+    gtk_widget_add_css_class(u_av, "stu-avatar");
+    gtk_widget_set_valign(u_av, GTK_ALIGN_CENTER);
+    GtkWidget *u_txt = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
     GtkWidget *u_role = gtk_label_new("SESSION ADMIN");
     gtk_widget_add_css_class(u_role, "sidebar-user-role");
     gtk_widget_set_halign(u_role, GTK_ALIGN_START);
     ui->admin_user_lbl = gtk_label_new("Administrateur ENSAH");
     gtk_widget_add_css_class(ui->admin_user_lbl, "sidebar-user-name");
     gtk_widget_set_halign(ui->admin_user_lbl, GTK_ALIGN_START);
-    gtk_box_append(GTK_BOX(u_box), u_role);
-    gtk_box_append(GTK_BOX(u_box), ui->admin_user_lbl);
-    gtk_box_append(GTK_BOX(sidebar), u_box);
+    gtk_box_append(GTK_BOX(u_txt), u_role);
+    gtk_box_append(GTK_BOX(u_txt), ui->admin_user_lbl);
+    gtk_box_append(GTK_BOX(u_top), u_av);
+    gtk_box_append(GTK_BOX(u_top), u_txt);
+    gtk_box_append(GTK_BOX(u_box), u_top);
 
     GtkWidget *b_pwd = gtk_button_new_with_label("Changer mot de passe");
     gtk_widget_add_css_class(b_pwd, "btn-logout");
+    gtk_widget_add_css_class(b_pwd, "stu-btn-compact");
     g_signal_connect(b_pwd, "clicked", G_CALLBACK(on_changer_mdp_clicked), ui);
-    gtk_box_append(GTK_BOX(sidebar), b_pwd);
+    gtk_box_append(GTK_BOX(u_box), b_pwd);
 
-    GtkWidget *b_out = gtk_button_new_with_label("Se deconnecter");
+    GtkWidget *b_out = gtk_button_new_with_label("Déconnexion");
     gtk_widget_add_css_class(b_out, "btn-logout");
+    gtk_widget_add_css_class(b_out, "stu-btn-compact");
     g_signal_connect(b_out, "clicked", G_CALLBACK(on_logout_clicked), ui);
-    gtk_box_append(GTK_BOX(sidebar), b_out);
+    gtk_box_append(GTK_BOX(u_box), b_out);
+
+    gtk_box_append(GTK_BOX(sidebar), u_box);
 
     return sidebar;
 }
@@ -3444,11 +3607,16 @@ static GtkWidget *creer_vue_admin(AppUI *ui) {
     gtk_box_append(GTK_BOX(titres), ui->titre_page);
     gtk_box_append(GTK_BOX(titres), ui->sous_titre_page);
 
+    GtkWidget *status_pill = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_widget_add_css_class(status_pill, "badge-status");
+    gtk_widget_set_valign(status_pill, GTK_ALIGN_CENTER);
+    GtkWidget *dot_mint = gtk_label_new("●");
+    gtk_widget_add_css_class(dot_mint, "status-dot-mint");
     ui->badge_db = gtk_label_new("Admin • SQLite : data/examens.db");
-    gtk_widget_add_css_class(ui->badge_db, "badge-status");
-    gtk_widget_set_valign(ui->badge_db, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(status_pill), dot_mint);
+    gtk_box_append(GTK_BOX(status_pill), ui->badge_db);
     gtk_box_append(GTK_BOX(topbar), titres);
-    gtk_box_append(GTK_BOX(topbar), ui->badge_db);
+    gtk_box_append(GTK_BOX(topbar), status_pill);
     gtk_box_append(GTK_BOX(droite), topbar);
 
     ui->pile_pages = gtk_stack_new();

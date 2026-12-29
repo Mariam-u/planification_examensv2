@@ -70,11 +70,11 @@ int etudiant_ajouter(sqlite3 *db, const Etudiant *e, char *err, size_t err_len) 
     etudiant_normaliser_cne(cne_norm);
 
     if (cne_norm[0] == '\0' || e->nom[0] == '\0' || e->prenom[0] == '\0' || e->filiere[0] == '\0') {
-        if (err) snprintf(err, err_len, "Tous les champs (Numero/CNE, Nom, Prenom, Filiere) sont obligatoires.");
+        if (err) snprintf(err, err_len, "Tous les champs (Numéro/CNE, Nom, Prénom, Filière) sont obligatoires.");
         return -1;
     }
     if (cne_existe_ailleurs(db, cne_norm, -1)) {
-        if (err) snprintf(err, err_len, "Un etudiant avec le numero/CNE '%s' existe deja.", cne_norm);
+        if (err) snprintf(err, err_len, "Un étudiant avec le numéro/CNE '%s' existe déjà.", cne_norm);
         return -1;
     }
 
@@ -98,9 +98,9 @@ int etudiant_ajouter(sqlite3 *db, const Etudiant *e, char *err, size_t err_len) 
     if (rc != SQLITE_DONE) {
         if (err) {
             if (rc == SQLITE_CONSTRAINT)
-                snprintf(err, err_len, "Un etudiant avec le CNE '%s' existe deja.", cne_norm);
+                snprintf(err, err_len, "Un étudiant avec le CNE '%s' existe déjà.", cne_norm);
             else
-                snprintf(err, err_len, "Echec ajout etudiant : %s", sqlite3_errmsg(db));
+                snprintf(err, err_len, "Échec ajout étudiant : %s", sqlite3_errmsg(db));
         }
         return -1;
     }
@@ -118,7 +118,7 @@ int etudiant_modifier(sqlite3 *db, const Etudiant *e, char *err, size_t err_len)
         return 0;
     }
     if (cne_existe_ailleurs(db, cne_norm, e->id)) {
-        if (err) snprintf(err, err_len, "Le numero/CNE '%s' est deja utilise par un autre etudiant.", cne_norm);
+        if (err) snprintf(err, err_len, "Le numéro/CNE '%s' est déjà utilisé par un autre étudiant.", cne_norm);
         return 0;
     }
 
@@ -142,9 +142,9 @@ int etudiant_modifier(sqlite3 *db, const Etudiant *e, char *err, size_t err_len)
     if (rc != SQLITE_DONE) {
         if (err) {
             if (rc == SQLITE_CONSTRAINT)
-                snprintf(err, err_len, "Le CNE '%s' est deja utilise par un autre etudiant.", cne_norm);
+                snprintf(err, err_len, "Le CNE '%s' est déjà utilisé par un autre étudiant.", cne_norm);
             else
-                snprintf(err, err_len, "Echec modification : %s", sqlite3_errmsg(db));
+                snprintf(err, err_len, "Échec modification : %s", sqlite3_errmsg(db));
         }
         return 0;
     }

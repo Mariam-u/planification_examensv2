@@ -67,7 +67,7 @@ static void resoudre_code_unique(sqlite3 *db, const char *nom, const char *preno
 int surveillant_ajouter(sqlite3 *db, const Surveillant *s, char *err, size_t err_len) {
     if (db == NULL || s == NULL) return -1;
     if (s->nom[0] == '\0' || s->prenom[0] == '\0') {
-        if (err) snprintf(err, err_len, "Le nom et le prenom du surveillant sont obligatoires.");
+        if (err) snprintf(err, err_len, "Le nom et le prénom du surveillant sont obligatoires.");
         return -1;
     }
 
@@ -89,7 +89,7 @@ int surveillant_ajouter(sqlite3 *db, const Surveillant *s, char *err, size_t err
     int rc = sqlite3_step(st);
     sqlite3_finalize(st);
     if (rc != SQLITE_DONE) {
-        if (err) snprintf(err, err_len, "Echec ajout surveillant : %s", sqlite3_errmsg(db));
+        if (err) snprintf(err, err_len, "Échec ajout surveillant : %s", sqlite3_errmsg(db));
         return -1;
     }
     int new_id = (int)sqlite3_last_insert_rowid(db);
@@ -100,7 +100,7 @@ int surveillant_ajouter(sqlite3 *db, const Surveillant *s, char *err, size_t err
 int surveillant_modifier(sqlite3 *db, const Surveillant *s, char *err, size_t err_len) {
     if (db == NULL || s == NULL || s->id <= 0) return 0;
     if (s->nom[0] == '\0' || s->prenom[0] == '\0') {
-        if (err) snprintf(err, err_len, "Le nom et le prenom sont obligatoires.");
+        if (err) snprintf(err, err_len, "Le nom et le prénom sont obligatoires.");
         return 0;
     }
 

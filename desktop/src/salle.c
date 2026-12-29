@@ -64,7 +64,7 @@ int salle_modifier(sqlite3 *db, const Salle *s, char *err, size_t err_len) {
     int rc = sqlite3_step(st);
     sqlite3_finalize(st);
     if (rc != SQLITE_DONE) {
-        if (err) snprintf(err, err_len, "Echec modification salle : %s", sqlite3_errmsg(db));
+        if (err) snprintf(err, err_len, "Échec modification salle : %s", sqlite3_errmsg(db));
         return 0;
     }
     return sqlite3_changes(db) > 0;
@@ -82,9 +82,9 @@ int salle_supprimer(sqlite3 *db, int id, char *err, size_t err_len) {
     if (rc != SQLITE_DONE) {
         if (err) {
             if (rc == SQLITE_CONSTRAINT)
-                snprintf(err, err_len, "Impossible : cette salle est affectee a un ou plusieurs examens.");
+                snprintf(err, err_len, "Impossible : cette salle est affectée à un ou plusieurs examens.");
             else
-                snprintf(err, err_len, "Echec suppression salle : %s", sqlite3_errmsg(db));
+                snprintf(err, err_len, "Échec suppression salle : %s", sqlite3_errmsg(db));
         }
         return 0;
     }

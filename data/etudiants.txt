@@ -1,20 +1,187 @@
-1;R130012301;Alami;Sara;GINF;1
-2;R130012302;Benali;Ahmed;GINF;1
-3;R130012303;Cherkaoui;Fatima;GINF;1
-4;R130012304;Idrissi;Youssef;GINF;1
-5;R130012305;Tazi;Meryem;GINF;1
-6;R130012306;Rachidi;Omar;GINF;1
-7;R130012307;Alaoui;Zineb;GINF;1
-8;R130012308;Bennani;Khalid;GINF;1
-9;R130012309;Chraibi;Nadia;GINF;1
-10;R130012310;Fassi;Hamid;GINF;1
-11;R130012311;Guessous;Latifa;GINF;2
-12;R130012312;Hajji;Mehdi;GINF;2
-13;R130012313;Iraqi;Souad;GINF;2
-14;R130012314;Jalal;Amine;GINF;2
-15;R130012315;Karimi;Rania;GINF;2
-16;R130012316;Laraki;Tariq;GINF;2
-17;R130012317;Mrani;Houda;GINF;2
-18;R130012318;Nassiri;Bilal;GINF;2
-19;R130012319;Ouazzani;Aicha;GINF;2
-20;R130012320;Qadiri;Rachid;GINF;2
+2;M12345678;Ferrati;Mariam;TDIA;1
+23;G1300101;Berrada;Yassine;GI;1
+24;G1300102;El Amrani;Salma;GI;1
+25;G1300103;Kettani;Othmane;GI;2
+26;G1300104;Moussaoui;Hajar;GI;2
+27;G1300105;Zemmouri;Ayoub;GI;3
+28;D1300201;Bencheikh;Imane;ID;1
+29;D1300202;Chakir;Hamza;ID;1
+30;D1300203;El Fadili;Kenza;ID;2
+31;D1300204;Lahlou;Anas;ID;2
+32;D1300205;Sefrioui;Meriem;ID;3
+33;C1300401;Bennouna;Reda;GC;1
+34;C1300402;El Idrissi;Asmae;GC;1
+35;C1300403;Haddou;Zakaria;GC;2
+36;C1300404;Mansouri;Chaimae;GC;2
+37;C1300405;Rifi;Marouane;GC;3
+38;E1300501;Amraoui;Ilyas;GEER;1
+39;E1300502;Bouali;Kawtar;GEER;1
+40;E1300503;El Khattabi;Adil;GEER;2
+41;E1300504;Naim;Siham;GEER;2
+42;E1300505;Zouhair;Mourad;GEER;3
+43;H1300601;Azizi;Noura;GEE;1
+44;H1300602;Bakkali;Ismail;GEE;1
+45;H1300603;El Ghazali;Loubna;GEE;2
+46;H1300604;Jabri;Taha;GEE;2
+47;H1300605;Sabiri;Wissal;GEE;3
+48;M1300701;Abdelkrim;Saad;GM;1
+49;M1300702;Boutaleb;Hind;GM;1
+50;M1300703;El Ouali;Yassir;GM;2
+51;M1300704;Kamal;Dounia;GM;2
+52;M1300705;Ouali;Brahim;GM;3
+53;R123455678;Rahib;Manar;TDIA;1
+54;M234567890;Ali;Ahmed;GC;1
+55;M342567899;Ali;Manal;TDIA;1
+56;T1300301;Aït Ali;Nabil;TDIA;1
+57;T1300302;Belkadi;Yasmine;TDIA;1
+58;T1300303;El Haddad;Soufiane;TDIA;2
+59;T1300304;Kabbaj;Ghita;TDIA;2
+60;T1300305;Tounsi;Walid;TDIA;3
+61;T1300306;Benjelloun;Salma;TDIA;1
+62;T1300307;Chafiq;Hamza;TDIA;1
+63;T1300308;El Mansouri;Inès;TDIA;1
+64;T1300309;Fassi;Aymane;TDIA;1
+65;T1300310;Ghazi;Rania;TDIA;1
+66;T1300311;Hariri;Mehdi;TDIA;1
+67;T1300312;Idrissi;Kenza;TDIA;1
+68;T1300313;Joundi;Badr;TDIA;1
+69;T1300314;Khoury;Lina;TDIA;1
+70;T1300315;Lamrani;Youssef;TDIA;2
+71;T1300316;Mekouar;Nour;TDIA;2
+72;T1300317;Naciri;Amine;TDIA;3
+73;T1300318;Ouazzani;Hiba;TDIA;3
+74;G1300106;Bennani;Rim;GI;1
+75;G1300107;Chraïbi;Tarik;GI;1
+76;G1300108;El Fassi;Zineb;GI;1
+77;G1300109;Haddadi;Saad;GI;1
+78;G1300110;Iraqi;Meryem;GI;1
+79;G1300111;Jabrane;Adam;GI;1
+80;G1300112;Karimi;Nouha;GI;2
+81;G1300113;Laraki;Ilias;GI;2
+82;G1300114;Mrani;Sofia;GI;3
+83;G1300115;Qadiri;Anass;GI;3
+84;D1300206;Alami;Rayan;ID;1
+85;D1300207;Bouazza;Wiam;ID;1
+86;D1300208;Daoudi;Karim;ID;1
+87;D1300209;El Guerrouj;Sanae;ID;1
+88;D1300210;Fikri;Oussama;ID;1
+89;D1300211;Gharbi;Malak;ID;2
+90;D1300212;Hassani;Bilal;ID;2
+91;D1300213;Khlifi;Imad;ID;3
+92;D1300214;Mouslih;Yousra;ID;3
+93;C1300406;Azzouzi;Nabil;GC;1
+94;C1300407;Berrichi;Ikram;GC;1
+95;C1300408;Chami;Ayoub;GC;1
+96;C1300409;Driouech;Houda;GC;1
+97;C1300410;El Ouardi;Rachid;GC;2
+98;C1300411;Filali;Samira;GC;2
+99;C1300412;Guedira;Nizar;GC;3
+100;C1300413;Harti;Dounia;GC;3
+101;E1300506;Ahmadi;Mouad;GEER;1
+102;E1300507;Bekkali;Asmaa;GEER;1
+103;E1300508;Chaoui;Hicham;GEER;1
+104;E1300509;El Morabit;Zhour;GEER;1
+105;E1300510;Fadel;Younes;GEER;2
+106;E1300511;Hamdani;Nadia;GEER;2
+107;E1300512;Kessab;Ziad;GEER;3
+108;E1300513;Malki;Lamiaa;GEER;3
+109;H1300606;Amrani;Tariq;GEE;1
+110;H1300607;Bencherif;Kaoutar;GEE;1
+111;H1300608;Chergui;Mohamed;GEE;1
+112;H1300609;El Alaoui;Fadwa;GEE;1
+113;H1300610;Farah;Sofiane;GEE;2
+114;H1300611;Hlimi;Amina;GEE;2
+115;H1300612;Khatib;Noureddine;GEE;3
+116;H1300613;Maâroufi;Bouchra;GEE;3
+117;M1300706;Abidi;Othman;GM;1
+118;M1300707;Belhaj;Khadija;GM;1
+119;M1300708;Chekroun;Zakaria;GM;1
+120;M1300709;El Ghazi;Hanane;GM;1
+121;M1300710;Fathi;Redouane;GM;2
+122;M1300711;Hachimi;Siham;GM;2
+123;M1300712;Jazouli;Abdelilah;GM;3
+124;M1300713;Lahlali;Merieme;GM;3
+125;G1300116;Bensouda;Kamil;GI;1
+126;G1300117;El Mouden;Sofia;GI;1
+127;G1300118;Taleb;Anouar;GI;2
+128;G1300119;Khlifi;Nadia;GI;2
+129;G1300120;Ouadghiri;Hamza;GI;2
+130;G1300121;Senhaji;Salma;GI;2
+131;G1300122;Bouchaib;Yasser;GI;2
+132;G1300123;El Kouri;Asmae;GI;3
+133;G1300124;Mansour;Driss;GI;3
+134;G1300125;Rami;Kenza;GI;3
+135;G1300126;Zaki;Soufiane;GI;3
+136;G1300127;Belarbi;Wissal;GI;3
+137;D1300215;El Bahri;Amine;ID;1
+138;D1300216;Mkinsi;Lina;ID;1
+139;D1300217;Razine;Marouane;ID;1
+140;D1300218;Chakiri;Hajar;ID;2
+141;D1300219;El Ouarzazi;Taha;ID;2
+142;D1300220;Kadmiri;Dounia;ID;2
+143;D1300221;Naceri;Ayman;ID;2
+144;D1300222;Sahli;Chaimae;ID;2
+145;D1300223;Benchaib;Reda;ID;3
+146;D1300224;El Idrissi;Nora;ID;3
+147;D1300225;Hachimi;Karim;ID;3
+148;D1300226;Jebli;Meryem;ID;3
+149;D1300227;Maazouz;Youssef;ID;3
+150;T1300319;Alaoui;Ziad;TDIA;2
+151;T1300320;Bennani;Ikram;TDIA;2
+152;T1300321;Chraibi;Adil;TDIA;2
+153;T1300322;El Amrani;Houda;TDIA;2
+154;T1300323;Zemmouri;Mehdi;TDIA;2
+155;T1300324;Berrada;Saad;TDIA;3
+156;T1300325;Fassi;Kawtar;TDIA;3
+157;T1300326;Lahlou;Omar;TDIA;3
+158;T1300327;Sefrioui;Amina;TDIA;3
+159;T1300328;Tazi;Ismail;TDIA;3
+160;C1300414;Bouzidi;Ilyas;GC;1
+161;C1300415;El Khayat;Siham;GC;1
+162;C1300416;Kettani;Othmane;GC;1
+163;C1300417;Abdelkrim;Nizar;GC;2
+164;C1300418;Bekkali;Loubna;GC;2
+165;C1300419;Chaoui;Badr;GC;2
+166;C1300420;El Ghazali;Malak;GC;2
+167;C1300421;Jabri;Mourad;GC;2
+168;C1300422;Azizi;Wiam;GC;3
+169;C1300423;Boutaleb;Brahim;GC;3
+170;C1300424;El Ouali;Rania;GC;3
+171;C1300425;Kamal;Tariq;GC;3
+172;C1300426;Sabiri;Yousra;GC;3
+173;E1300514;Amrani;Zakaria;GEER;1
+174;E1300515;Benali;Sara;GEER;1
+175;E1300516;El Haddad;Yassir;GEER;1
+176;E1300517;Fikri;Imane;GEER;2
+177;E1300518;Gharbi;Khalid;GEER;2
+178;E1300519;Hassani;Latifa;GEER;2
+179;E1300520;Kabbaj;Mouad;GEER;2
+180;E1300521;Laraki;Aicha;GEER;3
+181;E1300522;Mrani;Bilal;GEER;3
+182;E1300523;Nassiri;Zineb;GEER;3
+183;E1300524;Ouazzani;Rachid;GEER;3
+184;E1300525;Qadiri;Khadija;GEER;3
+185;H1300614;Abidi;Hamid;GEE;1
+186;H1300615;Belhaj;Fatima;GEE;1
+187;H1300616;Chekroun;Amine;GEE;1
+188;H1300617;El Ghazi;Nadia;GEE;2
+189;H1300618;Fathi;Hicham;GEE;2
+190;H1300619;Hachimi;Souad;GEE;2
+191;H1300620;Jazouli;Youssef;GEE;2
+192;H1300621;Lahlali;Rania;GEE;3
+193;H1300622;Mekouar;Tariq;GEE;3
+194;H1300623;Naciri;Ghita;GEE;3
+195;H1300624;Tounsi;Adam;GEE;3
+196;H1300625;Zouhair;Sanae;GEE;3
+197;M1300714;Bencheikh;Anass;GM;1
+198;M1300715;Cherkaoui;Asmae;GM;1
+199;M1300716;Daoudi;Walid;GM;1
+200;M1300717;El Fadili;Ines;GM;2
+201;M1300718;Ghazi;Karim;GM;2
+202;M1300719;Hariri;Merieme;GM;2
+203;M1300720;Idrissi;Oussama;GM;2
+204;M1300721;Joundi;Hanane;GM;3
+205;M1300722;Khoury;Noureddine;GM;3
+206;M1300723;Lamrani;Bouchra;GM;3
+207;M1300724;Malki;Redouane;GM;3
+208;M1300725;Ouali;Lamiaa;GM;3

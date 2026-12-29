@@ -65,7 +65,7 @@ int module_modifier(sqlite3 *db, const Module *m, char *err, size_t err_len) {
     int rc = sqlite3_step(st);
     sqlite3_finalize(st);
     if (rc != SQLITE_DONE) {
-        if (err) snprintf(err, err_len, "Echec modification module : %s", sqlite3_errmsg(db));
+        if (err) snprintf(err, err_len, "Échec modification module : %s", sqlite3_errmsg(db));
         return 0;
     }
     return sqlite3_changes(db) > 0;

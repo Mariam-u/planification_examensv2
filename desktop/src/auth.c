@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <ctype.h>
 #include "auth.h"
 #include "surveillant.h"
 
@@ -443,6 +444,15 @@ void auth_initialiser(sqlite3 *db) {
     auth_synchroniser_surveillants(db);
 }
 
+static int auth_eq_icase(const char *a, const char *b) {
+    if (a == NULL || b == NULL) return 0;
+    while (*a && *b) {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
+        a++; b++;
+    }
+    return (*a == '\0' && *b == '\0');
+}
+
 int auth_connecter(sqlite3 *db, const char *username, const char *password,
                    Utilisateur *out, char *err, size_t err_len) {
     if (db == NULL || username == NULL || password == NULL) return 0;
@@ -458,12 +468,31 @@ int auth_connecter(sqlite3 *db, const char *username, const char *password,
     char hash_saisi[65];
     hacher_mot_de_passe(password, hash_saisi);
 
+    /* Compatibilite comptes demo historiques :
+     * - 'surv1' -> Karim Idrissi (idrissi.karim)
+     * - 'ENSAH-GI-001' -> G1300101 (Yassine Berrada) */
+    char alias_user[128];
+    copier_str(alias_user, username, sizeof(alias_user));
+    int est_alias_gi001 = auth_eq_icase(username, "ENSAH-GI-001");
+    if (auth_eq_icase(username, "surv1")) {
+        copier_str(alias_user, "idrissi.karim", sizeof(alias_user));
+    } else if (est_alias_gi001) {
+        copier_str(alias_user, "G1300101", sizeof(alias_user));
+    }
+
+    char hash_alias_gi[65];
+    hash_alias_gi[0] = '\0';
+    if (est_alias_gi001 && auth_eq_icase(password, "ENSAH-GI-001")) {
+        hacher_mot_de_passe("G1300101", hash_alias_gi);
+    }
+
     const char *sql =
         "SELECT u.id, u.username, u.password_hash, u.role, u.nom_affiche, "
         "       COALESCE(u.id_etudiant, 0), COALESCE(u.id_surveillant, 0) "
         "FROM utilisateurs u "
         "LEFT JOIN surveillants sv ON sv.id = u.id_surveillant "
         "WHERE LOWER(u.username) = LOWER(?) "
+        "   OR LOWER(u.username) = LOWER(?) "
         "   OR (u.role = 'surveillant' AND ("
         "       LOWER(COALESCE(sv.code, '')) = LOWER(?) "
         "    OR LOWER(COALESCE(sv.email, '')) = LOWER(?) "
@@ -474,16 +503,22 @@ int auth_connecter(sqlite3 *db, const char *username, const char *password,
         if (err) snprintf(err, err_len, "Erreur SQLite authentification.");
         return 0;
     }
-    sqlite3_bind_text(st, 1, username, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(st, 2, username, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(st, 3, username, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(st, 4, username, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 1, username,   -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, alias_user, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, alias_user, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 4, username,   -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 5, alias_user, -1, SQLITE_TRANSIENT);
 
     int ok = 0;
     while (sqlite3_step(st) == SQLITE_ROW) {
         const char *hash_db = (const char *)sqlite3_column_text(st, 2);
         const char *role_s  = (const char *)sqlite3_column_text(st, 3);
-        if (hash_db != NULL && strcmp(hash_db, hash_saisi) == 0) {
+        int match = (hash_db != NULL && strcmp(hash_db, hash_saisi) == 0);
+        if (!match && hash_db != NULL && hash_alias_gi[0] != '\0' &&
+            strcmp(hash_db, hash_alias_gi) == 0) {
+            match = 1;
+        }
+        if (match) {
             if (out != NULL) {
                 memset(out, 0, sizeof(*out));
                 out->id = sqlite3_column_int(st, 0);
@@ -513,7 +548,7 @@ int auth_changer_mot_de_passe(sqlite3 *db, int id_user,
                                 char *err, size_t err_len) {
     if (db == NULL || id_user <= 0 || ancien_mdp == NULL || nouveau_mdp == NULL) return 0;
     if (strlen(nouveau_mdp) < 4) {
-        if (err) snprintf(err, err_len, "Le nouveau mot de passe doit contenir au moins 4 caracteres.");
+        if (err) snprintf(err, err_len, "Le nouveau mot de passe doit contenir au moins 4 caractères.");
         return 0;
     }
 
@@ -543,7 +578,7 @@ int auth_changer_mot_de_passe(sqlite3 *db, int id_user,
     if (sqlite3_prepare_v2(db,
             "UPDATE utilisateurs SET password_hash = ? WHERE id = ?;",
             -1, &upd, NULL) != SQLITE_OK) {
-        if (err) snprintf(err, err_len, "Erreur mise a jour mot de passe.");
+        if (err) snprintf(err, err_len, "Erreur de mise à jour du mot de passe.");
         return 0;
     }
     sqlite3_bind_text(upd, 1, hash_nouveau, -1, SQLITE_TRANSIENT);
